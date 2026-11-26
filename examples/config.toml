@@ -1,0 +1,45 @@
+# ~/.config/atc/config.toml
+#
+# Profiles are named as they appear in the browser's profile menu, so this
+# file can be shared across machines through dotfiles. Run `atc profiles` to
+# see the names, `atc check` to validate, `atc test URL` to try a rule.
+
+[default]
+browser = "brave-origin"   # brave, brave-origin, chrome, chromium, vivaldi, edge
+profile = "Personal"
+
+# Rules are tried top to bottom; the first match wins.
+# A rule matches when one of its `url` patterns AND one of its `source`
+# patterns match. Leave one of them out to match on the other alone.
+
+[[rules]]
+name = "work tools"
+url = [
+  "*.atlassian.net",
+  "github.com/my-org",        # this path and below
+  "*.sharepoint.com",
+  "teams.microsoft.com",
+]
+profile = "Work"
+
+[[rules]]
+name = "links from chat apps"
+source = ["slack", "teams*"]  # name of the app (or a parent process) that opened the link
+profile = "Work"
+
+[[rules]]
+name = "side project"
+url = ["re:^https://([a-z]+\\.)?vercel\\.com/side-project"]
+profile = "Side Project"
+
+# A rule can also send links to another browser:
+# [[rules]]
+# url = ["meet.google.com"]
+# browser = "chrome"
+# profile = "Default"
+
+# Override or add browsers (all fields optional for built-in names):
+# [browsers.brave-origin]
+# command = "/opt/brave-origin-bin/brave-origin"
+# user_data_dir = "~/.config/BraveSoftware/Brave-Origin"
+# args = ["--new-window"]
