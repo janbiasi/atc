@@ -1,6 +1,8 @@
 /bin/
 /target/
 /dist/
+/assets/icon/png/
+/assets/icon/concepts/
 
 # devenv
 .devenv*

@@ -41,7 +41,7 @@ install:
 uninstall:
 	$(BIN) uninstall
 
-macos-app:
+macos-app: icons
 	./packaging/macos/build.sh
 
 # Renders the app icon PNGs from the SVG master (needs rsvg-convert).
