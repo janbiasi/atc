@@ -1,0 +1,169 @@
+# Contributing to atc
+
+Before changing code, read:
+
+- [CONTEXT.md](CONTEXT.md) for the vocabulary (rule, source, target,
+  profile vs. profile folder, fallback, overlay, router, config editor).
+  Use those words in code, tests, issues and commits.
+- [docs/adr/](docs/adr/) for the decisions that shape the code, such as
+  why the router never drops a link or how rules match.
+- [AGENTS.md](AGENTS.md) for the working rules. They are written for coding
+  agents but apply to everyone, for example "the browser gets the URL
+  exactly as received" or "use invented profile names".
+
+Issues live in GitHub Issues on `janbiasi/atc`.
+
+## Development environment
+
+Install Nix and [devenv](https://devenv.sh/), then enter the environment:
+
+```sh
+devenv shell        # or, with direnv: direnv allow (once)
+```
+
+It provides a stable Rust toolchain with rust-analyzer, rustfmt and clippy,
+the `aarch64-apple-darwin` and `*-unknown-linux-musl` targets, xdg-utils,
+shellcheck, actionlint, zizmor, rsvg-convert and make. Cargo exists only inside this
+shell, so run commands there or through `devenv tasks run`.
+
+Commit `Cargo.lock` and `devenv.lock` with dependency changes. Add crates with
+`cargo add` so versions come from the registry.
+
+## Commands
+
+Every command is a Makefile target. The devenv tasks and git hooks only call
+`make`, so the shell, the hooks and CI run the same thing.
+
+| make | devenv task | what it does |
+| --- | --- | --- |
+| `make build` | `rust:build` | debug build, copied to `bin/atc` |
+| `make test` | `rust:test` | unit tests; on Linux also type-checks the macOS build |
+| `make lint` | `rust:lint` | `rustfmt --check`, clippy for Linux and macOS, shellcheck, actionlint, zizmor |
+| `make e2e` | `rust:e2e` | end-to-end scripts in `tests/e2e/` (Linux only) |
+| `make fmt` | `rust:fmt` | format the Rust code |
+| `make install` | `atc:install` | static build to `~/.local/bin/atc`, made the default browser (changes your system) |
+| `make uninstall` | `atc:uninstall` | restore the previous default browser |
+| `make icons` | | render the icon PNGs from `assets/icon/atc.svg` |
+| `make macos-app` | `macos:app` | build `dist/atc.app` (macOS only, untested) |
+| `make release-artifact` | | build this machine's release asset into `dist/` (CI uses it) |
+
+Before opening a pull request, run `make lint test e2e`.
+
+### Git hooks
+
+Entering the shell installs pre-commit hooks:
+
+- whitespace and end-of-file fixers
+- `rust:lint` and `rust:test`, when a staged change touches `*.rs` or `Cargo.*`
+
+The fixers rewrite files and fail the commit. Stage their changes and
+commit again. The hooks are configured in `devenv.nix`; the generated
+`.pre-commit-config.yaml` is ignored.
+
+## Trying atc without changing your system
+
+atc's real job is changing your default browser and opening tabs in your
+running browser, so be deliberate about running it for real.
+
+- `./bin/atc test URL` shows which rule matches and the exact command it
+  would run, without opening anything. `--source slack` simulates the app
+  that opened the link.
+- `ATC_CONFIG=examples/config.toml ./bin/atc check` validates a config
+  against the browsers and profiles on your machine.
+- `./bin/atc install --dry-run` prints what registration would do.
+- To use your build for real, run `make install`. `atc uninstall` puts the
+  previous browser back.
+
+## Tests
+
+**Unit tests** live next to the code (`#[cfg(test)]` modules) and use
+`tempfile` for anything on disk. Table tests are the norm for routing and
+matching, so add a row rather than a new test where one fits.
+
+**End-to-end scripts** in `tests/e2e/` take the binary to test as an
+argument, so they work with any build, including the static release binary:
+
+- `route.sh`: routing, fallbacks and logging, against a stub browser.
+- `xdg-open.sh`: the real system path (`atc install`, then `xdg-open URL`,
+  `atc.desktop`, atc, stub browser) and uninstall.
+- `installer.sh`: `install.sh` and `atc update`, against fake releases served
+  from `file://` URLs.
+
+They run in a temporary `HOME` and XDG dirs, with decoy browsers on `PATH`,
+so they never touch your session. Keep it that way: a new case uses the
+script's `pass`/`fail`/`check` helpers and the stubs, never a real browser
+or your real config. Each script exits non-zero if any check fails.
+
+## Code layout
+
+A Cargo workspace:
+
+- `crates/atc`: the router binary. Argument parsing and output only.
+- `crates/atc-core`: everything else, shared with the planned config editor:
+  - `route`: the pure decision function `route(config, url, sources)`. No I/O.
+  - `opener`: turns a decision into a running browser, with the fallback
+    chain.
+  - `browser`: built-in browsers per OS, profile lookup from `Local State`,
+    launching.
+  - `config`: loading the config and the overlay; config and state paths.
+  - `source`: which app opened the link (Linux: `/proc`).
+  - `install`: default-browser registration (Linux: xdg-mime).
+  - `update`: the install record and handing off to `install.sh`.
+- `install.sh`: installer and updater (POSIX sh).
+- `packaging/macos`: the Swift shim and `Info.plist` for `atc.app`.
+- `tests/e2e`: the end-to-end scripts.
+- `assets/icon`: the icon master (`atc.svg`).
+
+OS-specific code sits behind `#[cfg(target_os = ...)]`. Linux and macOS are
+the supported platforms. Keep `crates/atc` thin: logic that the config
+editor or a native host would also need belongs in `atc-core`.
+
+## macOS
+
+The macOS parts (the shim, `atc.app`, the browser paths in `browser.rs`, the
+installer's app layout) have not run on a Mac yet. If you have one, testing
+them is the most useful contribution right now.
+
+On a Mac, `make macos-app` needs the Xcode command line tools
+(`swiftc`, `iconutil`, `codesign`) and builds `dist/atc.app`. Builds inside
+devenv may link libraries from `/nix/store`, which is fine locally but not for
+distribution. That's why the release workflow builds the macOS asset with the
+runner's own toolchain, and `make release-artifact` refuses a binary that
+links into `/nix/store`.
+
+## Releasing
+
+1. Set the version in `Cargo.toml` (`[workspace.package]`) and commit.
+2. Push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+[`cicd.yml`](.github/workflows/cicd.yml) builds and tests on every pull
+request and every push to `main`. On a `v*` tag it also publishes a GitHub
+release with:
+
+- `atc-x86_64-unknown-linux-musl.tar.gz` and
+  `atc-aarch64-unknown-linux-musl.tar.gz` (static binaries)
+- `atc-aarch64-apple-darwin.tar.gz` (`atc.app`)
+- `install.sh` and `SHA256SUMS`
+
+Each asset is built with `make release-artifact` on a native runner. A tag that
+doesn't match the Cargo version fails the build. `install.sh` downloads from
+the release, so the repository must be public for it to work.
+
+## Documentation
+
+- `README.md`: for users. Installing, configuring, limitations.
+- `CONTRIBUTING.md`: for developers. This file.
+- `docs/how-it-works.md`: how a link is routed, with flowcharts. Update the
+  charts when routing, fallback or profile lookup changes.
+- `CONTEXT.md`: the glossary, and nothing else. No implementation details.
+- `docs/adr/`: decisions that are hard to reverse, surprising without context,
+  and the result of a real trade-off. Skip an ADR when any of the three is
+  missing.
+- `AGENTS.md`: working rules for coding agents.
+
+## Commits and pull requests
+
+Keep changes focused. Write commit subjects in the imperative ("Add app
+icon"), and explain the why in the body when it isn't obvious. A pull
+request should pass `make lint test e2e`, and should say what you couldn't
+test, for example anything macOS-only.

@@ -13,11 +13,37 @@ the new process exits.
 Slack ──xdg-open──▶ atc ──rules──▶ brave-origin --profile-directory="Profile 1" URL
 ```
 
-## Install (Linux)
+## Install
 
 ```sh
-make install        # builds a static ~/.local/bin/atc, registers atc.desktop, runs `atc check`
+curl -fsSL https://github.com/janbiasi/atc/releases/latest/download/install.sh | sh
 ```
+
+- **Linux** (x86_64, ARM): installs a static `~/.local/bin/atc` and makes it
+  the default browser (`atc install`, below).
+- **macOS** (Apple Silicon): installs `~/Applications/atc.app` and an `atc`
+  symlink in `~/.local/bin`. Open the app once, then pick atc in
+  System Settings > Desktop & Dock > Default web browser.
+
+The script checks every download against the release's `SHA256SUMS` and
+swaps files in with a rename, so a failed run leaves the old install.
+`ATC_VERSION=v0.2.0`, `ATC_BIN_DIR`, `ATC_APP_DIR` and `ATC_NO_REGISTER=1`
+change what it does (see the top of `install.sh`).
+
+### Updating
+
+```sh
+atc update           # install the latest release
+atc update --check   # only say whether there is one
+```
+
+`atc update` downloads the current `install.sh` and runs it with `--update`,
+so installing and updating are the same code. It only works for an install
+made by the script (recorded in `~/.local/state/atc/installed-by`), and
+never re-registers the default browser. atc doesn't check for updates on
+its own.
+
+### Default browser registration (Linux)
 
 `atc install` writes `~/.local/share/applications/atc.desktop`, remembers
 the current handlers in `~/.local/state/atc/previous-defaults`, and makes atc
@@ -25,18 +51,6 @@ the handler for http, https and HTML files via `xdg-mime`. Running it again
 is safe. `atc uninstall` puts the previous browser back.
 
 Use `atc install --dry-run` to see the steps first.
-
-The installed binary is statically linked (musl). A normal build inside
-devenv loads its libraries from `/nix/store`, and the link handler would
-stop working after a Nix garbage collection.
-
-## Tests
-
-```sh
-make test   # unit tests, plus a type-check of the macOS build (on Linux)
-make lint   # rustfmt --check and clippy, for Linux and macOS
-make e2e    # routing and the full xdg-open path, against a stub browser in temp dirs
-```
 
 ## Configure
 
@@ -74,6 +88,9 @@ Decisions are logged to `~/.local/state/atc/atc.log` (mode 0600) with
 scheme and host only, since link paths often carry login tokens. Use
 `atc test URL` to see the full decision for a link.
 
+[docs/how-it-works.md](docs/how-it-works.md) walks through routing, the
+fallback chain and profile lookup step by step, with flowcharts.
+
 ## Gotchas
 
 - Brave can offer to "make Brave your default browser" again; saying yes
@@ -103,56 +120,31 @@ scheme and host only, since link paths often carry login tokens. Use
   [default]
   browser = "brave"
   ```
-- Bootstrap: `make -C path/to/atc install` is idempotent; `atc check` warns
-  about profiles missing on the current machine without failing.
+- Bootstrap: the install script is safe to run again, so a dotfiles setup
+  script can call it on every machine. `atc check` warns about profiles
+  missing on the current machine without failing.
 
 ## macOS (not tested yet)
 
 On macOS a default browser must be an app bundle that receives links as
-Apple Events, so `atc install` doesn't work there. `packaging/macos/` has a small
-Swift shim that receives the event, reads which app sent it, and runs the
-bundled `atc open --source <app> URL`.
-
-```sh
-make macos-app && cp -R dist/atc.app ~/Applications/
-open ~/Applications/atc.app   # once, so macOS registers it
-# System Settings > Desktop & Dock > Default web browser > atc
-```
+Apple Events, so `atc install` doesn't work there. The install script puts
+`atc.app` in `~/Applications`: a small Swift shim that receives the event,
+reads which app sent it, and runs the bundled `atc open --source <app> URL`.
+Open it once, then pick atc in System Settings > Desktop & Dock > Default web
+browser.
 
 On macOS, `source` patterns match the sending app's name and bundle id
 (e.g. `Slack`, `com.tinyspeck.slackmacgap`). The macOS browser paths in
 `crates/atc-core/src/browser.rs` follow each vendor's usual layout and are
 not verified yet.
 
-## Development
-
-`devenv shell` (or direnv) gives a stable Rust toolchain (with
-rust-analyzer and the macOS and musl targets) and xdg-utils, plus git hooks
-for rustfmt, clippy and the unit tests. Every command is a Makefile target;
-devenv tasks only call them (`devenv tasks run rust:test`).
-
-## Layout
-
-A Cargo workspace:
-
-- `crates/atc`: the router binary (argument parsing and output only).
-- `crates/atc-core`: everything else, shared with the planned config
-  editor:
-  - `route`: the pure decision function `route(config, url, sources)`.
-  - `opener`: turns a decision into a running browser, with the fallback
-    chain.
-  - `browser`: browser registry per OS, profile lookup from `Local State`,
-    launching.
-  - `config`: loading the config and the overlay.
-  - `source`: which app opened the link (Linux: `/proc`).
-  - `install`: default-browser registration (Linux: xdg-mime).
-- `packaging/macos`: the macOS app shim; `make macos-app` builds it into
-  `dist/`.
-- `tests/e2e`: end-to-end scripts against a stub browser. They take the
-  binary as an argument, so they test any build.
-
 ## Not done yet
 
 Routing links clicked inside the browser needs a browser extension and a
 native messaging host (`atc native-host`), which would call the same
 `route` and `opener`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, tests,
+code layout and releasing.

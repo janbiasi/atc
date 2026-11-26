@@ -1,6 +1,6 @@
 # atc
 
-A Rust CLI (Cargo workspace) that acts as the system's default browser and opens each link in the right Chromium profile. See `README.md` for usage and `CONTEXT.md` for the vocabulary.
+A Rust CLI (Cargo workspace) that acts as the system's default browser and opens each link in the right Chromium profile. See `README.md` for usage, `CONTRIBUTING.md` for the setup and commands, and `CONTEXT.md` for the vocabulary.
 
 ## Working on atc
 
