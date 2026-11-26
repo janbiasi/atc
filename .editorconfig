@@ -1,0 +1,31 @@
+# https://editorconfig.org
+root = true
+
+# Rust defaults (rustfmt): 4 spaces, 100 columns, LF, UTF-8.
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.rs]
+max_line_length = 100
+
+[*.{yml,yaml}]
+indent_size = 2
+
+# The files below already use these styles; the entries keep editors from
+# reindenting them with the 4-space default.
+[Makefile]
+indent_style = tab
+
+[*.sh]
+indent_style = tab
+
+[*.plist]
+indent_style = tab
+
+[*.nix]
+indent_size = 2

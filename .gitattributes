@@ -1,0 +1,25 @@
+# Text files are stored and checked out with LF everywhere. install.sh runs
+# via `curl | sh` and the e2e scripts under sh, where a CR breaks them.
+* text=auto eol=lf
+
+# Hunk headers name the enclosing fn, heading or shell function.
+*.rs       text diff=rust
+*.md       text diff=markdown
+*.sh       text diff=bash
+*.swift    text
+*.toml     text
+*.nix      text
+*.yaml     text
+*.yml      text
+*.plist    text
+*.svg      text
+Makefile   text
+.envrc     text diff=bash
+
+# Generated lockfiles: collapsed in GitHub diffs, left out of language stats.
+Cargo.lock  linguist-generated
+devenv.lock linguist-generated
+
+# Rendered icons and the like are never diffed or normalised.
+*.png      binary
+*.icns     binary
