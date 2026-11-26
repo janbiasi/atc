@@ -74,6 +74,14 @@ _Avoid_: GUI, settings app, manager, control panel
 The small macOS app that receives links as Apple Events and hands them, with their source, to atc.
 _Avoid_: wrapper, launcher
 
+**Installer**:
+`install.sh`, the script that installs atc from a release and, run by `atc update`, updates it.
+_Avoid_: setup script, bootstrap, updater
+
+**Install record**:
+What the installer writes to say it installed atc, which version, and where. `atc update` only acts on an install that has one.
+_Avoid_: marker, receipt, manifest
+
 **Native host**:
 A planned atc mode a browser extension talks to, for moving links clicked inside the browser to another profile.
 _Avoid_: helper, daemon
