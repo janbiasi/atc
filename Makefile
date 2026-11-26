@@ -50,6 +50,8 @@ icons:
 	mkdir -p assets/icon/png
 	for s in $(ICON_SIZES); do rsvg-convert -w $$s -h $$s assets/icon/atc.svg -o assets/icon/png/atc-$$s.png; done
 
+# Linux only: the scripts drive xdg-open and GNU coreutils.
 e2e: build
 	./tests/e2e/route.sh $(CURDIR)/bin/atc
 	./tests/e2e/xdg-open.sh $(CURDIR)/bin/atc
+	./tests/e2e/installer.sh $(CURDIR)/bin/atc

@@ -10,6 +10,7 @@ pub mod install;
 pub mod opener;
 pub mod route;
 pub mod source;
+pub mod update;
 
 use std::fmt;
 

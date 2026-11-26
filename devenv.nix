@@ -37,7 +37,7 @@
     };
     "rust:e2e" = {
       exec = "make e2e";
-      description = "Route links and the full xdg-open path against a stub browser";
+      description = "End-to-end scripts: routing, the xdg-open path, install.sh and atc update (Linux)";
     };
     "rust:lint" = {
       exec = "make lint";

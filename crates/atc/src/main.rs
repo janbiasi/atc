@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atc_core::config::{self, Config};
 use atc_core::opener::{self, Attempt};
-use atc_core::{Error, Result, browser, install, route, source};
+use atc_core::{Error, Result, browser, install, route, source, update};
 use url::Url;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -30,6 +30,7 @@ usage:
   atc init                            print a starter config for this machine
   atc install [--dry-run] [--exec PATH]   make atc the default browser
   atc uninstall [--dry-run]           restore the previous default browser
+  atc update [--check]                update an install made by install.sh
   atc version
 
 config: {} (overlay: {})
@@ -56,6 +57,7 @@ fn main() -> ExitCode {
         "init" => cmd_init(),
         "install" => cmd_install(rest),
         "uninstall" => cmd_uninstall(rest),
+        "update" => cmd_update(rest),
         "version" | "--version" => {
             println!("atc {VERSION}");
             Ok(())
@@ -101,6 +103,7 @@ fn restore_sigpipe() {}
 struct Flags {
     sources: Vec<String>,
     dry_run: bool,
+    check: bool,
     exec: Option<String>,
     positional: Vec<String>,
 }
@@ -134,6 +137,7 @@ fn parse_flags(args: &[String], allowed: &[&str]) -> Result<Flags> {
             "--source" => f.sources.push(value()?),
             "--exec" => f.exec = Some(value()?),
             "--dry-run" => f.dry_run = true,
+            "--check" => f.check = true,
             _ => unreachable!("flag listed as allowed but not handled"),
         }
     }
@@ -403,6 +407,15 @@ fn cmd_install(args: &[String]) -> Result<()> {
 fn cmd_uninstall(args: &[String]) -> Result<()> {
     let flags = parse_flags(args, &["--dry-run"])?;
     install::uninstall(flags.dry_run, &mut |s| println!("{s}"))
+}
+
+// ---- update ----
+
+fn cmd_update(args: &[String]) -> Result<()> {
+    let flags = parse_flags(args, &["--check"])?;
+    let installed = update::read_record(&update::record_path())?;
+    update::check_owned(&installed, &std::env::current_exe()?)?;
+    update::run_installer(&installed, flags.check)
 }
 
 // ---- logging ----

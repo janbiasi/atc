@@ -12,6 +12,8 @@ A Rust CLI (Cargo workspace) that acts as the system's default browser and opens
 - Test against stubs only: `make e2e` runs a stub browser and xdg-open in temporary XDG dirs. Running `atc install` or `atc open` for real changes the developer's default browser or opens tabs in their running browser.
 - atc only reads the config (it is usually a symlink into a dotfiles repo). State goes to `~/.local/state/atc`.
 - The log records scheme and host only, because link paths carry login tokens.
+- atc has no network code. `atc update` downloads and runs `install.sh --update`; install and update logic lives only in that script, and nothing checks for updates while routing a link.
+- `install.sh` is POSIX sh (dash, macOS bash 3.2): no `local`, no arrays. Its body runs from `main` on the last line, so a truncated `curl | sh` runs nothing. `make e2e` tests it against fake `file://` releases.
 - Use invented profile names in examples, tests and docs ("Work", "Personal"). Real profile names identify employers and clients.
 - The macOS shim (`packaging/macos/`) and the darwin browser paths have never run on a Mac. Say so when touching them.
 
