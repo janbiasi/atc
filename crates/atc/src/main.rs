@@ -42,6 +42,7 @@ log:    {}
 }
 
 fn main() -> ExitCode {
+    restore_sigpipe();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((cmd, rest)) = args.split_first() else {
         eprint!("{}", usage());
@@ -78,6 +79,22 @@ fn main() -> ExitCode {
         }
     }
 }
+
+/// Rust ignores SIGPIPE, so `atc profiles | head -1` would panic on the
+/// closed pipe. Restoring the default makes atc exit quietly instead, like
+/// other command-line tools.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn restore_sigpipe() {
+    // SAFETY: runs first in main, before any other thread exists, and
+    // SIG_DFL is a valid disposition for SIGPIPE.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+}
+
+#[cfg(not(unix))]
+fn restore_sigpipe() {}
 
 /// Flags shared by the subcommands, parsed by hand to keep the binary small.
 #[derive(Default)]

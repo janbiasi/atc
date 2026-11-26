@@ -52,6 +52,9 @@ run open https://Example.COM;                                 expect 9 "--profil
 echo "[default" > "$T/cfg/atc/config.toml"
 run open https://broken.example/;                             expect 10 "https://broken.example/" "broken config -> detected browser, no profile"
 run check >/dev/null; [ $? -ne 0 ] && pass "check fails on broken config" || fail "check should fail on broken config"
+for _ in 1 2 3; do run profiles | head -c0; done 2>"$T/pipe.err"
+"$ATC" profiles 2>>"$T/pipe.err" | head -c0
+if grep -q panicked "$T/pipe.err"; then fail "a closed pipe makes atc panic"; else pass "a closed pipe ends atc quietly"; fi
 grep -q "token" "$T/state/atc/atc.log" && fail "log contains a URL path" || pass "log keeps scheme and host only"
 echo "--- log:"; cut -d' ' -f2- "$T/state/atc/atc.log"
 rm -rf "$T"
