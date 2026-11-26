@@ -35,16 +35,24 @@ profile = "Does Not Exist"
 C
 run() { env -i HOME="$T" PATH="$T/bin:/usr/bin" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" "$ATC" "$@" 2>/dev/null; }
 wait_launch() { for i in $(seq 50); do [ "$(wc -l < "$T/launched" 2>/dev/null || echo 0)" -ge "$1" ] && return; sleep 0.05; done; }
-expect() { wait_launch "$1"; got=$(sed -n "${1}p" "$T/launched"); if [ "$got" = "$2" ]; then echo "PASS $3"; else echo "FAIL $3: got '$got' want '$2'"; fi; }
+fails=0
+pass() { echo "PASS $1"; }
+fail() { echo "FAIL $1"; fails=$((fails + 1)); }
+expect() { wait_launch "$1"; got=$(sed -n "${1}p" "$T/launched"); if [ "$got" = "$2" ]; then pass "$3"; else fail "$3: got '$got' want '$2'"; fi; }
 
 PATH=/usr/bin run open https://acme.atlassian.net/browse/X-1; expect 1 "--profile-directory=Profile 1 https://acme.atlassian.net/browse/X-1" "url rule -> Work"
 run open --source Slack https://example.com/;                 expect 2 "--profile-directory=Profile 1 https://example.com/" "source rule -> Work"
 run open https://example.com/;                                expect 3 "--profile-directory=Default https://example.com/" "no rule -> default profile"
-run open https://ghost.example/x;                             expect 4 "--profile-directory=Default https://ghost.example/x" "missing profile -> falls back to default"
+run open "https://ghost.example/x?token=secret";                             expect 4 "--profile-directory=Default https://ghost.example/x?token=secret" "missing profile -> falls back to default"
 run open https://a.atlassian.net/ https://b.example/;         expect 5 "--profile-directory=Profile 1 https://a.atlassian.net/" "two URLs (1)"
                                                               expect 6 "--profile-directory=Default https://b.example/" "two URLs (2)"
+run https://bare.atlassian.net/;                              expect 7 "--profile-directory=Profile 1 https://bare.atlassian.net/" "bare URL without subcommand (\$BROWSER=atc)"
+run open --source foo --source slack https://repeat.example/; expect 8 "--profile-directory=Profile 1 https://repeat.example/" "repeated --source"
+run open https://Example.COM;                                 expect 9 "--profile-directory=Default https://Example.COM" "browser gets the URL as received"
 echo "[default" > "$T/cfg/atc/config.toml"
-run open https://broken.example/;                             expect 7 "https://broken.example/" "broken config -> detected browser, no profile"
-run check >/dev/null; [ $? -ne 0 ] && echo "PASS check fails on broken config" || echo "FAIL check should fail"
-echo "--- log:"; cat "$T/state/atc/atc.log" | cut -c27-
+run open https://broken.example/;                             expect 10 "https://broken.example/" "broken config -> detected browser, no profile"
+run check >/dev/null; [ $? -ne 0 ] && pass "check fails on broken config" || fail "check should fail on broken config"
+grep -q "token" "$T/state/atc/atc.log" && fail "log contains a URL path" || pass "log keeps scheme and host only"
+echo "--- log:"; cut -d' ' -f2- "$T/state/atc/atc.log"
 rm -rf "$T"
+exit $((fails > 0))

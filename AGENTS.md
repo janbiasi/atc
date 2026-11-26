@@ -1,17 +1,19 @@
 # atc
 
-A Go CLI that acts as the system's default browser and opens each link in the right Chromium profile. See `README.md` for usage and `CONTEXT.md` for the vocabulary.
+A Rust CLI (Cargo workspace) that acts as the system's default browser and opens each link in the right Chromium profile. See `README.md` for usage and `CONTEXT.md` for the vocabulary.
 
 ## Working on atc
 
-- Keep `internal/route` pure: routing takes the config, the URL and the sources, and returns a target. Launching and fallback live in `internal/opener`. Every entry point (CLI, macOS shim via the CLI, future native host or GUI) goes through these two, so `cmd/` stays a thin wrapper.
-- OS-specific code lives behind Go build tags (`_linux.go`, `_darwin.go`, `_other.go`). `make test` also vets for darwin, so a macOS-only break shows up on Linux.
-- Every command is a Makefile target; devenv tasks and hooks only call `make`.
+- Keep `atc_core::route` pure: routing takes the config, the URL and the sources, and returns a target. Launching and fallback live in `atc_core::opener`. Every entry point (the router, the macOS shim via the router, the future config editor and native host) goes through `atc-core`, so `crates/atc` stays a thin wrapper.
+- OS-specific code sits behind `#[cfg(target_os = ...)]`. On Linux, `make test` and `make lint` also check and clippy the `aarch64-apple-darwin` target, so a macOS-only break shows up there.
+- The browser gets the URL string exactly as received; the parsed `Url` is only for matching and the log.
+- Every command is a Makefile target; devenv tasks and hooks only call `make`. Cargo only exists inside the devenv shell.
+- `make install` builds the static musl target, because a devenv build loads its libraries from `/nix/store`.
 - Test against stubs only: `make e2e` runs a stub browser and xdg-open in temporary XDG dirs. Running `atc install` or `atc open` for real changes the developer's default browser or opens tabs in their running browser.
 - atc only reads the config (it is usually a symlink into a dotfiles repo). State goes to `~/.local/state/atc`.
 - The log records scheme and host only, because link paths carry login tokens.
 - Use invented profile names in examples, tests and docs ("Work", "Personal"). Real profile names identify employers and clients.
-- The macOS shim (`build/package/macos/`) and the darwin browser paths have never run on a Mac. Say so when touching them.
+- The macOS shim (`packaging/macos/`) and the darwin browser paths have never run on a Mac. Say so when touching them.
 
 ## Agent skills
 

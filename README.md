@@ -16,7 +16,7 @@ Slack ──xdg-open──▶ atc ──rules──▶ brave-origin --profile-di
 ## Install (Linux)
 
 ```sh
-make install        # builds ~/.local/bin/atc, registers atc.desktop, runs `atc check`
+make install        # builds a static ~/.local/bin/atc, registers atc.desktop, runs `atc check`
 ```
 
 `atc install` writes `~/.local/share/applications/atc.desktop`, remembers
@@ -26,10 +26,15 @@ is safe. `atc uninstall` puts the previous browser back.
 
 Use `atc install --dry-run` to see the steps first.
 
+The installed binary is statically linked (musl). A normal build inside
+devenv loads its libraries from `/nix/store`, and the link handler would
+stop working after a Nix garbage collection.
+
 ## Tests
 
 ```sh
-make test   # unit tests + go vet for Linux and macOS
+make test   # unit tests, plus a type-check of the macOS build (on Linux)
+make lint   # rustfmt --check and clippy, for Linux and macOS
 make e2e    # routing and the full xdg-open path, against a stub browser in temp dirs
 ```
 
@@ -104,7 +109,7 @@ scheme and host only, since link paths often carry login tokens. Use
 ## macOS (not tested yet)
 
 On macOS a default browser must be an app bundle that receives links as
-Apple Events, so `atc install` doesn't work there. `build/package/macos/` has a small
+Apple Events, so `atc install` doesn't work there. `packaging/macos/` has a small
 Swift shim that receives the event, reads which app sent it, and runs the
 bundled `atc open --source <app> URL`.
 
@@ -115,34 +120,39 @@ open ~/Applications/atc.app   # once, so macOS registers it
 ```
 
 On macOS, `source` patterns match the sending app's name and bundle id
-(e.g. `Slack`, `com.tinyspeck.slackmacgap`). Browser paths in
-`internal/browser/known_darwin.go` follow each vendor's usual layout and are
+(e.g. `Slack`, `com.tinyspeck.slackmacgap`). The macOS browser paths in
+`crates/atc-core/src/browser.rs` follow each vendor's usual layout and are
 not verified yet.
 
 ## Development
 
-`devenv shell` (or direnv) gives Go, gopls, golangci-lint and xdg-utils, plus
-git hooks for gofmt, golangci-lint and the unit tests. Every command is a
-Makefile target; devenv tasks only call them (`devenv tasks run go:test`).
+`devenv shell` (or direnv) gives a stable Rust toolchain (with
+rust-analyzer and the macOS and musl targets) and xdg-utils, plus git hooks
+for rustfmt, clippy and the unit tests. Every command is a Makefile target;
+devenv tasks only call them (`devenv tasks run rust:test`).
 
 ## Layout
 
-- `cmd/atc`: the CLI.
-- `internal/route`: the pure decision function `Route(config, url, sources)`.
-- `internal/opener`: turns a decision into a running browser, with the
-  fallback chain. The CLI, the macOS shim (through the CLI) and a future
-  native host or GUI go through `route` and `opener`.
-- `internal/browser`: browser registry per OS, profile lookup from
-  `Local State`, launching.
-- `internal/config`: loading the config and the overlay.
-- `internal/source`: which app opened the link (Linux: `/proc`).
-- `internal/install`: default-browser registration (Linux: xdg-mime).
-- `build/package/macos`: the macOS app shim; `make macos-app` builds it
-  into `dist/`.
-- `test/e2e`: end-to-end scripts against a stub browser.
+A Cargo workspace:
+
+- `crates/atc`: the router binary (argument parsing and output only).
+- `crates/atc-core`: everything else, shared with the planned config
+  editor:
+  - `route`: the pure decision function `route(config, url, sources)`.
+  - `opener`: turns a decision into a running browser, with the fallback
+    chain.
+  - `browser`: browser registry per OS, profile lookup from `Local State`,
+    launching.
+  - `config`: loading the config and the overlay.
+  - `source`: which app opened the link (Linux: `/proc`).
+  - `install`: default-browser registration (Linux: xdg-mime).
+- `packaging/macos`: the macOS app shim; `make macos-app` builds it into
+  `dist/`.
+- `tests/e2e`: end-to-end scripts against a stub browser. They take the
+  binary as an argument, so they test any build.
 
 ## Not done yet
 
 Routing links clicked inside the browser needs a browser extension and a
 native messaging host (`atc native-host`), which would call the same
-`route.Route`.
+`route` and `opener`.

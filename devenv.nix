@@ -1,67 +1,55 @@
 { pkgs, lib, ... }:
 
-let
-  # One definition shared by the shell, the tasks and the git hook.
-  go = pkgs.go;
-  golangci-lint = pkgs.golangci-lint;
-
-  # Git hooks run with the committer's PATH, not the devenv shell's, so a
-  # system `go` newer than the one golangci-lint was built with would win and
-  # fail with "export data version N is greater than maximum supported".
-  # Put the pinned toolchain first and lint one package dir at a time.
-  golangci-lint-hook = pkgs.writeShellScript "precommit-golangci-lint" ''
-    set -e
-    export PATH=${go}/bin:$PATH
-    export GOTOOLCHAIN=local
-    for dir in $(echo "$@" | xargs -n1 dirname | sort -u); do
-      ${golangci-lint}/bin/golangci-lint run ./"$dir"
-    done
-  '';
-in
 {
-  languages.go = {
+  languages.rust = {
     enable = true;
-    package = go;
+    channel = "stable";
+    components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" "rust-src" ];
+    targets = [
+      # `make test` / `make lint` check the macOS build from Linux, so a
+      # darwin-only break shows up before anyone builds on a Mac.
+      "aarch64-apple-darwin"
+      # `make install` builds a static binary: a devenv-built binary links
+      # against /nix/store, and the installed link handler must keep working
+      # after a Nix garbage collection.
+      "x86_64-unknown-linux-musl"
+    ];
   };
 
   packages =
-    [
-      golangci-lint
-      pkgs.gnumake
-      pkgs.gopls
-      pkgs.gotools
+    [ pkgs.gnumake
+      # rsvg-convert, for `make icons`.
+      pkgs.librsvg
     ]
     # xdg-open / xdg-mime are what `make e2e` drives on Linux.
     ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.xdg-utils ];
 
-  env.GOTOOLCHAIN = "local";
-
   # Every command lives in the Makefile; devenv only names it, so the shell,
-  # the git hook and CI can't drift apart.
+  # the git hooks and CI can't drift apart.
   tasks = {
-    "go:build" = {
+    "rust:build" = {
       exec = "make build";
       description = "Build bin/atc";
     };
-    "go:test" = {
+    "rust:test" = {
       exec = "make test";
-      description = "Vet (Linux and darwin) and run unit tests";
+      description = "Unit tests, plus a check of the macOS build";
     };
-    "go:e2e" = {
+    "rust:e2e" = {
       exec = "make e2e";
       description = "Route links and the full xdg-open path against a stub browser";
     };
-    "go:lint" = {
+    "rust:lint" = {
       exec = "make lint";
-      description = "Run golangci-lint";
+      description = "rustfmt --check and clippy (Linux and macOS)";
     };
-    "go:fmt" = {
+    "rust:fmt" = {
       exec = "make fmt";
-      description = "Format Go files";
+      description = "Format the code";
     };
     "atc:install" = {
       exec = "make install";
-      description = "Install ~/.local/bin/atc and make it the default browser (changes your system)";
+      description = "Install a static ~/.local/bin/atc and make it the default browser (changes your system)";
     };
     "atc:uninstall" = {
       exec = "make uninstall";
@@ -74,21 +62,26 @@ in
     };
   };
 
+  # Hooks run with the committer's PATH, not the devenv shell's, so they go
+  # through `devenv tasks run` to get the pinned toolchain.
   git-hooks.hooks = {
     trim-trailing-whitespace.enable = true;
     end-of-file-fixer.enable = true;
-    gofmt.enable = true;
-    golangci-lint = {
+    lint = {
       enable = true;
-      package = golangci-lint;
-      entry = toString golangci-lint-hook;
+      name = "rustfmt and clippy";
+      entry = "devenv tasks run rust:lint";
+      language = "system";
+      pass_filenames = false;
+      files = "\\.rs$|Cargo\\.(toml|lock)$";
     };
     test = {
       enable = true;
       name = "unit tests";
-      entry = "devenv tasks run go:test";
+      entry = "devenv tasks run rust:test";
       language = "system";
       pass_filenames = false;
+      files = "\\.rs$|Cargo\\.(toml|lock)$";
     };
   };
 
