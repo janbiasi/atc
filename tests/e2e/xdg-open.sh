@@ -12,7 +12,11 @@ mkdir -p "$T/data/applications"
 printf '[Desktop Entry]\nType=Application\nName=Previous\nExec=%s/bin/brave-origin %%U\nMimeType=x-scheme-handler/https;\n' "$T" > "$T/data/applications/previous.desktop"
 printf '[Default Applications]\nx-scheme-handler/http=previous.desktop\nx-scheme-handler/https=previous.desktop\ntext/html=previous.desktop\n' > "$T/cfg/mimeapps.list"
 for d in x-www-browser firefox chromium chromium-browser google-chrome epiphany konqueror; do printf "#!/bin/sh\necho DECOY-%s \"\$*\" >> %s/launched\n" $d "$T" > "$T/bin/$d"; chmod +x "$T/bin/$d"; done
-E="env -i WAYLAND_DISPLAY=atc-test-none HOME=$T PATH=$T/bin:/usr/bin XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data XDG_DATA_DIRS=$T/data:/usr/share XDG_STATE_HOME=$T/state"
+# xdg-open and xdg-mime come from the caller's PATH (devenv's xdg-utils), so
+# the test doesn't depend on what the machine has in /usr/bin.
+XDG_BIN=$(dirname "$(command -v xdg-open)")
+[ -x "$XDG_BIN/xdg-mime" ] || { echo "FAIL xdg-utils not on PATH"; exit 1; }
+E="env -i WAYLAND_DISPLAY=atc-test-none HOME=$T PATH=$T/bin:$XDG_BIN:/usr/bin:/bin XDG_CONFIG_HOME=$T/cfg XDG_DATA_HOME=$T/data XDG_DATA_DIRS=$T/data:/usr/share XDG_STATE_HOME=$T/state"
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: got '$2' want '$3'"; fails=$((fails + 1)); fi; }
 exe="$T/bin2/atc"
