@@ -1,0 +1,107 @@
+# Builds the release assets that install.sh downloads, on every pull request
+# and every push to main, so the build is proven before a release depends on
+# it. Other branches build through their pull request, not their push, so a
+# pull request doesn't run twice. A version tag (v0.2.0) also publishes them
+# as a GitHub release; the tag must match the version in Cargo.toml.
+#
+# Each target builds on a native runner through `make release-artifact`.
+# Linux builds run inside devenv, like local development. The macOS build
+# uses the runner's own toolchain: Rust built inside Nix on macOS tends to
+# link libraries from /nix/store, which users don't have (the Makefile
+# refuses such a build either way).
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix and devenv
+        if: runner.os == 'Linux'
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - if: runner.os == 'Linux'
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: devenv
+      - if: runner.os == 'Linux'
+        run: nix profile add nixpkgs#devenv
+      - name: Lint and test
+        if: runner.os == 'Linux'
+        run: devenv shell -- make lint test e2e
+      - name: Build release asset (Linux)
+        if: runner.os == 'Linux'
+        # The tag name reaches make through the environment, never through
+        # template expansion, so it can't inject shell code.
+        run: |
+          case "$GITHUB_REF" in refs/tags/v*) set -- VERSION="$GITHUB_REF_NAME" ;; esac
+          devenv shell -- make release-artifact "$@"
+
+      - name: Install toolchain (macOS)
+        if: runner.os == 'macOS'
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Install rsvg-convert (macOS)
+        if: runner.os == 'macOS'
+        run: brew install librsvg
+      - name: Test and build release asset (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cargo test --locked --workspace
+          case "$GITHUB_REF" in refs/tags/v*) set -- VERSION="$GITHUB_REF_NAME" ;; esac
+          make release-artifact "$@"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atc-${{ matrix.target }}
+          path: dist/atc-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cp install.sh dist/
+          cd dist
+          sha256sum atc-*.tar.gz install.sh > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

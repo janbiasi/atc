@@ -2,11 +2,15 @@ PREFIX ?= $(HOME)/.local
 BIN := $(PREFIX)/bin/atc
 UNAME := $(shell uname -s)
 DARWIN := aarch64-apple-darwin
-# Installed builds are static: a devenv-built binary links against
-# /nix/store, and the installed link handler must survive a Nix GC.
-MUSL := x86_64-unknown-linux-musl
+# Installed and released Linux builds are static: a devenv-built binary
+# links against /nix/store, and the installed link handler must survive a
+# Nix GC.
+MUSL := $(shell uname -m | sed 's/arm64/aarch64/')-unknown-linux-musl
+# The release tag a release build is for; must match the Cargo version.
+CARGO_VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+VERSION ?= v$(CARGO_VERSION)
 
-.PHONY: build test e2e lint fmt install uninstall macos-app icons
+.PHONY: build test e2e lint fmt install uninstall macos-app icons release-artifact
 
 build:
 	cargo build --locked
@@ -55,3 +59,18 @@ e2e: build
 	./tests/e2e/route.sh $(CURDIR)/bin/atc
 	./tests/e2e/xdg-open.sh $(CURDIR)/bin/atc
 	./tests/e2e/installer.sh $(CURDIR)/bin/atc
+
+# What CI attaches to a release, for this machine:
+# dist/atc-<target>.tar.gz with the static binary (Linux) or atc.app (macOS).
+release-artifact:
+	@test "$(VERSION)" = "v$(CARGO_VERSION)" || { echo "tag $(VERSION) doesn't match Cargo version $(CARGO_VERSION)"; exit 1; }
+	mkdir -p dist
+ifeq ($(UNAME),Linux)
+	cargo build --locked --release --target $(MUSL) -p atc
+	@! readelf -l target/$(MUSL)/release/atc | grep -q 'program interpreter' || { echo "atc is not statically linked"; exit 1; }
+	tar -czf dist/atc-$(MUSL).tar.gz -C target/$(MUSL)/release atc
+else
+	$(MAKE) macos-app
+	@! otool -L dist/atc.app/Contents/MacOS/atc dist/atc.app/Contents/MacOS/atc-shim | grep /nix/store || { echo "atc.app links against /nix/store"; exit 1; }
+	tar -czf dist/atc-$(DARWIN).tar.gz -C dist atc.app
+endif

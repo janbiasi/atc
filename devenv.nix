@@ -13,6 +13,8 @@
       # against /nix/store, and the installed link handler must keep working
       # after a Nix garbage collection.
       "x86_64-unknown-linux-musl"
+      # The same for release builds on ARM Linux runners.
+      "aarch64-unknown-linux-musl"
     ];
   };
 
