@@ -25,7 +25,7 @@ $E "$exe" install --exec "$exe" >/dev/null 2>&1; check "install" "$?" "0"
 $E "$exe" install --exec "$T/my bin/atc" >/dev/null 2>&1; check "install rejects a path with spaces" "$?" "1"
 $E xdg-open https://acme.atlassian.net/x >/dev/null 2>&1
 $E xdg-open "$T/page.html" >/dev/null 2>&1
-for i in $(seq 40); do [ -f "$T/launched" ] && [ "$(wc -l < "$T/launched")" -ge 2 ] && break; sleep 0.05; done
+for _ in $(seq 40); do [ -f "$T/launched" ] && [ "$(wc -l < "$T/launched")" -ge 2 ] && break; sleep 0.05; done
 check "xdg-open URL -> rule" "$(sed -n 1p "$T/launched" 2>/dev/null)" "--profile-directory=Profile 1 https://acme.atlassian.net/x"
 check "xdg-open .html file -> default" "$(sed -n 2p "$T/launched" 2>/dev/null)" "--profile-directory=Default file://$T/page.html"
 check "state dir is private" "$(stat -c '%a' "$T/state/atc")" "700"

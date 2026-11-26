@@ -9,6 +9,7 @@ MUSL := $(shell uname -m | sed 's/arm64/aarch64/')-unknown-linux-musl
 # The release tag a release build is for; must match the Cargo version.
 CARGO_VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 VERSION ?= v$(CARGO_VERSION)
+SHELL_SCRIPTS := install.sh tests/e2e/*.sh packaging/macos/build.sh
 
 .PHONY: build test e2e lint fmt install uninstall macos-app icons release-artifact
 
@@ -24,12 +25,17 @@ ifeq ($(UNAME),Linux)
 	cargo check --locked --workspace --all-targets --target $(DARWIN)
 endif
 
+# zizmor runs its offline audits only; the zizmor workflow also runs the
+# online ones.
 lint:
 	cargo fmt --all --check
 	cargo clippy --locked --workspace --all-targets -- -D warnings
 ifeq ($(UNAME),Linux)
 	cargo clippy --locked --workspace --all-targets --target $(DARWIN) -- -D warnings
 endif
+	shellcheck $(SHELL_SCRIPTS)
+	actionlint
+	zizmor --offline .
 
 fmt:
 	cargo fmt --all

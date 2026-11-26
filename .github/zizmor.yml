@@ -1,0 +1,10 @@
+# zizmor (https://docs.zizmor.sh) audits the GitHub workflows for security
+# issues. `make lint` runs it offline; .github/workflows/zizmor.yml runs it
+# with the online audits whenever a workflow changes.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Every action, GitHub's own included, is pinned to a commit SHA with
+        # the version in a trailing comment: a tag can be moved to other code.
+        "*": hash-pin

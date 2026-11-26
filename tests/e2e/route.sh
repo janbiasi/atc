@@ -34,7 +34,7 @@ url = ["ghost.example"]
 profile = "Does Not Exist"
 C
 run() { env -i HOME="$T" PATH="$T/bin:/usr/bin" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" "$ATC" "$@" 2>/dev/null; }
-wait_launch() { for i in $(seq 50); do [ "$(wc -l < "$T/launched" 2>/dev/null || echo 0)" -ge "$1" ] && return; sleep 0.05; done; }
+wait_launch() { for _ in $(seq 50); do [ "$(wc -l < "$T/launched" 2>/dev/null || echo 0)" -ge "$1" ] && return; sleep 0.05; done; }
 fails=0
 pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }
@@ -51,11 +51,11 @@ run open --source foo --source slack https://repeat.example/; expect 8 "--profil
 run open https://Example.COM;                                 expect 9 "--profile-directory=Default https://Example.COM" "browser gets the URL as received"
 echo "[default" > "$T/cfg/atc/config.toml"
 run open https://broken.example/;                             expect 10 "https://broken.example/" "broken config -> detected browser, no profile"
-run check >/dev/null; [ $? -ne 0 ] && pass "check fails on broken config" || fail "check should fail on broken config"
+if run check >/dev/null; then fail "check should fail on broken config"; else pass "check fails on broken config"; fi
 for _ in 1 2 3; do run profiles | head -c0; done 2>"$T/pipe.err"
 "$ATC" profiles 2>>"$T/pipe.err" | head -c0
 if grep -q panicked "$T/pipe.err"; then fail "a closed pipe makes atc panic"; else pass "a closed pipe ends atc quietly"; fi
-grep -q "token" "$T/state/atc/atc.log" && fail "log contains a URL path" || pass "log keeps scheme and host only"
+if grep -q "token" "$T/state/atc/atc.log"; then fail "log contains a URL path"; else pass "log keeps scheme and host only"; fi
 echo "--- log:"; cut -d' ' -f2- "$T/state/atc/atc.log"
 rm -rf "$T"
 exit $((fails > 0))

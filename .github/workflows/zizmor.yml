@@ -1,0 +1,36 @@
+# Audits the GitHub workflows and the Dependabot config with zizmor whenever
+# they or zizmor's config change.
+# Findings fail the job and show in its log; the config is .github/zizmor.yml.
+name: zizmor
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/**"
+      - ".github/dependabot.yml"
+      - ".github/zizmor.yml"
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - ".github/dependabot.yml"
+      - ".github/zizmor.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  zizmor:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          # Report in the job log and fail the check, instead of uploading
+          # SARIF to code scanning (which needs security-events: write).
+          advanced-security: false
+          annotations: true
+          # Same zizmor as the devenv shell, so `make lint` and CI agree.
+          version: 1.32.0

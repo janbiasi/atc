@@ -22,6 +22,10 @@
     [ pkgs.gnumake
       # rsvg-convert, for `make icons`.
       pkgs.librsvg
+      # `make lint` checks the shell scripts and the GitHub workflows.
+      pkgs.shellcheck
+      pkgs.actionlint
+      pkgs.zizmor
     ]
     # xdg-open / xdg-mime are what `make e2e` drives on Linux.
     ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.xdg-utils ];
@@ -43,7 +47,7 @@
     };
     "rust:lint" = {
       exec = "make lint";
-      description = "rustfmt --check and clippy (Linux and macOS)";
+      description = "rustfmt --check, clippy (Linux and macOS), shellcheck, actionlint, zizmor";
     };
     "rust:fmt" = {
       exec = "make fmt";
