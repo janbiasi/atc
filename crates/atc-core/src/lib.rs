@@ -2,7 +2,7 @@
 //!
 //! The router binary (`crates/atc`) is a thin wrapper around this crate, and
 //! the planned config editor uses it too, so both agree on what a config
-//! means (see `docs/adr/0008-rust-everywhere.md`).
+//! means.
 
 pub mod browser;
 pub mod config;
