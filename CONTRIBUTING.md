@@ -162,10 +162,20 @@ GitHub release with:
 - `atc-x86_64-unknown-linux-musl.tar.gz` and `atc-aarch64-unknown-linux-musl.tar.gz` (static binaries)
 - `atc-aarch64-apple-darwin.tar.gz` (`atc.app`)
 - `install.sh` and `SHA256SUMS`
+- a build provenance attestation for every file in `SHA256SUMS`, signed by
+  [`actions/attest`](https://github.com/actions/attest) and stored with the repository, not as an asset
 
 Its notes are the tag's section of `CHANGELOG.md`. Each asset is built with `make release-artifact` on a native runner.
 A tag that doesn't match the Cargo version, or an extension version that doesn't match either, fails the build.
-`install.sh` downloads from the release, so the repository must be public for it to work.
+`install.sh` downloads from the release, so the repository must be public for it to work. Attestations need that too:
+GitHub only signs them for public repositories outside Enterprise Cloud, so while the repository is private the
+release job fails at the attestation step.
+
+`install.sh` checks the attestation with `gh attestation verify` when gh is installed and logged in, requiring
+`--repo`, `--signer-workflow .github/workflows/release.yml` and `--source-ref refs/tags/<tag>`. `atc update` checks
+the `install.sh` it downloads the same way, without `--source-ref` because it doesn't know the latest tag
+(`atc_core::update::RELEASE_WORKFLOW`). Renaming `release.yml` or attesting from another workflow makes both checks
+fail for everyone with gh, so change both along with it.
 
 ## Documentation
 

@@ -437,7 +437,7 @@ fn cmd_update(args: &[String]) -> Result<()> {
     let flags = parse_flags(args, &["--check"])?;
     let installed = update::read_record(&update::record_path())?;
     update::check_owned(&installed, &std::env::current_exe()?)?;
-    update::run_installer(&installed, flags.check)
+    update::run_installer(&installed, flags.check, &mut |s| eprintln!("atc: {s}"))
 }
 
 // ---- native host ----

@@ -86,6 +86,11 @@ jobs:
     environment: release
     permissions:
       contents: write
+      # Signing the build attestations (an OIDC token for Sigstore) and
+      # storing them with the repository.
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,6 +105,14 @@ jobs:
           cd dist
           sha256sum atc-*.tar.gz install.sh > SHA256SUMS
           cat SHA256SUMS
+      # A signed build provenance attestation for every file in SHA256SUMS.
+      # When gh is available, install.sh checks the one for the asset it
+      # downloads and `atc update` the one for install.sh, which proves this
+      # workflow built them.
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
       # The notes are the tag's section of CHANGELOG.md, which `make release`
       # wrote from the commits. Kept out of dist/, which is all uploaded.
       - name: Release notes

@@ -13,10 +13,13 @@
 #   ATC_BIN_DIR   where the atc command goes (default: ~/.local/bin)
 #   ATC_APP_DIR   macOS: where atc.app goes (default: ~/Applications)
 #   ATC_NO_REGISTER=1  don't make atc the default browser after installing
+#   ATC_NO_ATTESTATION=1  skip the build attestation check (see below)
 #
 # Linux gets a static binary; macOS (Apple Silicon) gets atc.app plus an
-# `atc` symlink. Downloads are checked against the release's SHA256SUMS, and
-# files are swapped in with a rename, so a failed run leaves the old install.
+# `atc` symlink. Downloads are checked against the release's SHA256SUMS and,
+# when gh is installed and logged in, against the build attestation that the
+# release workflow signed. Files are swapped in with a rename, so a failed run
+# leaves the old install.
 #
 # Everything runs from main, called on the last line, so a download cut off
 # halfway through runs nothing.
@@ -28,7 +31,7 @@ die() { printf 'atc-install: error: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "this needs $1"; }
 
 usage() {
-	sed -n '2,21s/^# \{0,1\}//p' "$0" 2>/dev/null || true
+	sed -n '2,22s/^# \{0,1\}//p' "$0" 2>/dev/null || true
 }
 
 # Prints the release target for this machine, e.g. x86_64-unknown-linux-musl.
@@ -78,6 +81,41 @@ sha256() {
 	else
 		die "this needs sha256sum or shasum"
 	fi
+}
+
+# Checks $1 against the build provenance attestation that release.yml signed
+# for this tag. The checksum only proves the download matches SHA256SUMS,
+# which sits in the same release; the attestation proves this repository's
+# release workflow built it. It needs gh, new enough and logged in; without
+# that, the checksum is the only check.
+verify_attestation() {
+	[ -z "${ATC_NO_ATTESTATION:-}" ] || return 0
+	skip="checked the SHA256 checksum only"
+	if ! command -v gh >/dev/null 2>&1; then
+		say "gh not found; $skip"
+		return 0
+	fi
+	for flag in --signer-workflow --source-ref --deny-self-hosted-runners; do
+		if ! gh attestation verify --help 2>/dev/null | grep -q -- "$flag"; then
+			say "gh is too old to verify build attestations; $skip"
+			return 0
+		fi
+	done
+	rc=0
+	gh attestation verify "$1" --repo "$repo" \
+		--signer-workflow "$repo/.github/workflows/release.yml" \
+		--source-ref "refs/tags/$tag" --deny-self-hosted-runners \
+		>/dev/null 2>"$tmp/gh.err" || rc=$?
+	case $rc in
+		0) say "verified the build attestation" ;;
+		# gh's exit code for "not logged in".
+		4) say "gh isn't logged in; $skip" ;;
+		*)
+			cat "$tmp/gh.err" >&2
+			die "build attestation check failed for $asset; nothing was changed
+  (if gh can't reach GitHub or Sigstore, ATC_NO_ATTESTATION=1 skips this check)"
+			;;
+	esac
 }
 
 installed_version() {
@@ -183,6 +221,7 @@ main() {
 	[ -n "$expected" ] || die "$asset is not listed in SHA256SUMS"
 	actual=$(sha256 "$tmp/$asset")
 	[ "$actual" = "$expected" ] || die "checksum mismatch for $asset; nothing was changed"
+	verify_attestation "$tmp/$asset"
 	tar -xzf "$tmp/$asset" -C "$tmp"
 
 	if [ "$is_mac" = 1 ]; then
