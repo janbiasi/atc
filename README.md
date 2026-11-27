@@ -45,6 +45,19 @@ The script checks every download against the release's `SHA256SUMS` and swaps fi
 leaves the old install. `ATC_VERSION=v0.2.0`, `ATC_BIN_DIR`, `ATC_APP_DIR` and `ATC_NO_REGISTER=1` change what it does
 (see the top of `install.sh`).
 
+The checksum only catches a broken download: `SHA256SUMS` comes from the same release. If [gh](https://cli.github.com)
+is installed and logged in, the script also checks the download's build attestation, a Sigstore signature proving that
+this repository's release workflow built it for that tag, and stops if it doesn't match. Without gh it says it checked
+the checksum only. `ATC_NO_ATTESTATION=1` skips the attestation check, for when gh can't reach GitHub or Sigstore.
+
+Nothing checks `install.sh` itself when you pipe it to `sh`. To check it first:
+
+```sh
+curl -fsSLO https://github.com/janbiasi/atc/releases/latest/download/install.sh
+gh attestation verify install.sh --repo janbiasi/atc --signer-workflow janbiasi/atc/.github/workflows/release.yml
+sh install.sh
+```
+
 ### Updating
 
 ```sh
@@ -54,7 +67,9 @@ atc update --check   # only say whether there is one
 
 `atc update` downloads the current `install.sh` and runs it with `--update`, so installing and updating are the same
 code. It only works for an install made by the script (recorded in `~/.local/state/atc/installed-by`), and never
-re-registers the default browser. atc doesn't check for updates on its own.
+re-registers the default browser. atc doesn't check for updates on its own. Before running the downloaded `install.sh`,
+it checks the script's build attestation by the same rules (gh installed and logged in, `ATC_NO_ATTESTATION=1` to
+skip), and the script then checks the release it installs.
 
 ### Default browser registration (Linux)
 
