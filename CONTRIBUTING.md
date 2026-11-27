@@ -40,7 +40,7 @@ the same thing.
 | `make fmt`              | `rust:fmt`      | format the Rust code                                                               |
 | `make install`          | `atc:install`   | static build to `~/.local/bin/atc`, made the default browser (changes your system) |
 | `make uninstall`        | `atc:uninstall` | restore the previous default browser                                               |
-| `make icons`            |                 | render the icon PNGs from `assets/icon/atc.svg`, the extension's too               |
+| `make icons`            |                 | render the light and dark icon PNGs from `assets/icon/`, the extension's too       |
 | `make macos-app`        | `macos:app`     | build `dist/atc.app` (macOS only, untested)                                        |
 | `make native-host-dev`  |                 | register `bin/atc` as the extension's host (changes your browsers)                 |
 | `make release-artifact` |                 | build this machine's release asset into `dist/` (CI uses it)                       |
@@ -106,7 +106,7 @@ A Cargo workspace:
 - `extension`: the browser extension, plain JavaScript with `// @ts-check` (see `extension/README.md`).
 - `packaging/macos`: the Swift shim and `Info.plist` for `atc.app`.
 - `tests/e2e`: the end-to-end scripts.
-- `assets/icon`: the icon master (`atc.svg`).
+- `assets/icon`: the icon masters, `atc.svg` and its dark-mode twin `atc-dark.svg`. Change both together.
 
 OS-specific code sits behind `#[cfg(target_os = ...)]`. Linux and macOS are the supported platforms. Keep `crates/atc`
 thin: logic that the config editor or a native host would also need belongs in `atc-core`.
@@ -116,8 +116,8 @@ thin: logic that the config editor or a native host would also need belongs in `
 The macOS parts (the shim, `atc.app`, the browser paths in `browser.rs`, the installer's app layout) have not run on a
 Mac yet. If you have one, testing them is the most useful contribution right now.
 
-On a Mac, `make macos-app` needs the Xcode command line tools (`swiftc`, `iconutil`, `codesign`) and builds
-`dist/atc.app`. Builds inside devenv may link libraries from `/nix/store`, which is fine locally but not for
+On a Mac, `make macos-app` needs Xcode (`swiftc`, `iconutil`, `codesign`, and `actool` for the dark-mode icon) and
+builds `dist/atc.app`. Builds inside devenv may link libraries from `/nix/store`, which is fine locally but not for
 distribution. That's why the release workflow builds the macOS asset with the runner's own toolchain, and
 `make release-artifact` refuses a binary that links into `/nix/store`.
 

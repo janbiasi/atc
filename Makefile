@@ -69,13 +69,17 @@ uninstall:
 macos-app: icons
 	./packaging/macos/build.sh
 
-# Renders the app icon PNGs from the SVG master (needs rsvg-convert).
+# Renders the app icon PNGs from the SVG masters (needs rsvg-convert), light
+# and dark. The extension has no dark icon: Chrome's manifest can't declare one.
 ICON_SIZES := 16 32 48 64 128 256 512 1024
 # The sizes Chrome asks an extension for (toolbar, extensions page, store).
 EXTENSION_ICON_SIZES := 16 32 48 128
 icons:
 	mkdir -p assets/icon/png
-	for s in $(ICON_SIZES); do rsvg-convert -w $$s -h $$s assets/icon/atc.svg -o assets/icon/png/atc-$$s.png; done
+	for s in $(ICON_SIZES); do \
+		rsvg-convert -w $$s -h $$s assets/icon/atc.svg -o assets/icon/png/atc-$$s.png; \
+		rsvg-convert -w $$s -h $$s assets/icon/atc-dark.svg -o assets/icon/png/atc-dark-$$s.png; \
+	done
 	mkdir -p extension/icons
 	for s in $(EXTENSION_ICON_SIZES); do cp assets/icon/png/atc-$$s.png extension/icons/; done
 
