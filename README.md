@@ -13,7 +13,7 @@
 <!-- Add the CI and release badges once the repo is public; private repos render them as broken images. -->
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-6d4dff" alt="License: Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-3519c8" alt="Platform: Linux | macOS">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-ffad1f" alt="Platform: Linux | macOS">
   <img src="https://img.shields.io/badge/browsers-Chromium--based-ff3d9e" alt="Browsers: Chromium-based">
 </p>
 
