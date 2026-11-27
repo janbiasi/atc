@@ -80,6 +80,10 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-24.04
+    # The only job that can write to the repository. The `release`
+    # environment holds it for a maintainer's approval; see Releasing in
+    # CONTRIBUTING.md for its settings.
+    environment: release
     permissions:
       contents: write
     steps:
@@ -96,7 +100,17 @@ jobs:
           cd dist
           sha256sum atc-*.tar.gz install.sh > SHA256SUMS
           cat SHA256SUMS
+      # The notes are the tag's section of CHANGELOG.md, which `make release`
+      # wrote from the commits. Kept out of dist/, which is all uploaded.
+      - name: Release notes
+        run: |
+          awk -v tag="$GITHUB_REF_NAME" '
+            $1 == "##" { if (found) exit; found = ($2 == tag); next }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "CHANGELOG.md has no entries for $GITHUB_REF_NAME"; exit 1; }
+          cat "$RUNNER_TEMP/notes.md"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

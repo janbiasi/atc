@@ -28,6 +28,8 @@
       pkgs.zizmor
       # `make lint` type-checks the extension with tsc.
       pkgs.nodejs
+      # `make release` writes CHANGELOG.md from the commit messages.
+      pkgs.git-cliff
     ]
     # xdg-open / xdg-mime are what `make e2e` drives on Linux.
     ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.xdg-utils ];
