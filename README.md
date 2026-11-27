@@ -1,10 +1,22 @@
-# atc
+<h1 align="center">
+  <img src="assets/icon/atc.svg" width="128" alt=""><br>
+  atc
+</h1>
 
-Opens links in the right browser profile, like Arc's Air Traffic Control, for Chromium-based browsers (Brave, Brave
-Origin, Chrome, Chromium, Vivaldi, Edge).
+<h4 align="center">
+  Opens links in the right browser profile, like Arc's Air Traffic Control, for Chromium-based browsers.
+</h4>
 
-atc registers itself as the default browser. When an app opens a link, atc matches it against your rules and starts the
-real browser with `--profile-directory=<profile>`. A running browser takes the URL over and the new process exits.
+<!-- Add the CI and release badges once the repo is public; private repos render them as broken images. -->
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-6d4dff" alt="License: Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-3519c8" alt="Platform: Linux | macOS">
+  <img src="https://img.shields.io/badge/browsers-Chromium--based-ff3d9e" alt="Browsers: Chromium-based">
+</p>
+
+Works with Brave, Brave Origin, Chrome, Chromium, Vivaldi and Edge. atc registers itself as the default browser. When an
+app opens a link, atc matches it against your rules and starts the real browser with `--profile-directory=<profile>`. A
+running browser takes the URL over and the new process exits.
 
 ```
 Slack ──xdg-open──▶ atc ──rules──▶ brave-origin --profile-directory="Profile 1" URL
