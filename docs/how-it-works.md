@@ -3,6 +3,14 @@
 What happens between clicking a link in some app and the page opening in a browser profile. The words used here are
 defined in [CONTEXT.md](../CONTEXT.md).
 
+- [From click to decision](#from-click-to-decision)
+- [From decision to browser](#from-decision-to-browser)
+- [Finding the profile folder](#finding-the-profile-folder)
+- [Links inside the browser](#links-inside-the-browser)
+  - [Pairing](#pairing)
+  - [One navigation](#one-navigation)
+  - [The native host's decision](#the-native-hosts-decision)
+
 ## From click to decision
 
 The system hands the link to atc as its default browser: `xdg-open` on Linux, the `atc.app` shim on macOS. atc works out
