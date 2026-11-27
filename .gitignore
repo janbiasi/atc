@@ -2,6 +2,7 @@
 /target/
 /dist/
 /assets/icon/png/
+/extension/icons/
 /assets/icon/concepts/
 
 # devenv

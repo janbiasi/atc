@@ -47,7 +47,7 @@ node_modules: package.json package-lock.json
 # Registers bin/atc as the extension's native host with your installed
 # browsers, without touching the default browser. For trying the extension
 # from a checkout; `atc native-host uninstall` undoes it.
-native-host-dev: build
+native-host-dev: build icons
 	./bin/atc native-host install --exec $(CURDIR)/bin/atc
 
 fmt:
@@ -69,9 +69,13 @@ macos-app: icons
 
 # Renders the app icon PNGs from the SVG master (needs rsvg-convert).
 ICON_SIZES := 16 32 48 64 128 256 512 1024
+# The sizes Chrome asks an extension for (toolbar, extensions page, store).
+EXTENSION_ICON_SIZES := 16 32 48 128
 icons:
 	mkdir -p assets/icon/png
 	for s in $(ICON_SIZES); do rsvg-convert -w $$s -h $$s assets/icon/atc.svg -o assets/icon/png/atc-$$s.png; done
+	mkdir -p extension/icons
+	for s in $(EXTENSION_ICON_SIZES); do cp assets/icon/png/atc-$$s.png extension/icons/; done
 
 # Linux only: the scripts drive xdg-open and GNU coreutils.
 e2e: build

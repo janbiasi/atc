@@ -17,8 +17,10 @@ folder tells the browser where the `atc` binary is, and that only this extension
 
 This leaves your default browser and your installed atc alone.
 
-1. `make native-host-dev` builds `bin/atc` and registers it as the host with every installed browser.
-   `bin/atc native-host install --dry-run` lists the files it writes; `bin/atc native-host uninstall` removes them.
+1. `make native-host-dev` builds `bin/atc`, renders the extension's icons into `icons/` (generated and gitignored;
+   Chrome won't load the extension without them, `make icons` does only this), and registers `bin/atc` as the host with
+   every installed browser. `bin/atc native-host install --dry-run` lists the files it writes;
+   `bin/atc native-host uninstall` removes them.
 2. In each profile you want to test, open `brave://extensions` (or `chrome://extensions`), turn on developer mode and
    "Load unpacked" this folder. The ID shown must be `fcobndelpkknfinjiekjpiigdnidmgpn`. Before you remove this
    checkout, run `bin/atc native-host uninstall`, or the browsers keep pointing at its `bin/atc`.

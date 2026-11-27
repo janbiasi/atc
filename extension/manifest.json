@@ -8,5 +8,17 @@
   "permissions": ["nativeMessaging", "webNavigation", "storage"],
   "background": { "service_worker": "background.js", "type": "module" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
-  "action": { "default_title": "Air Traffic Control (ATC)" }
+  "icons": {
+    "16": "icons/atc-16.png",
+    "32": "icons/atc-32.png",
+    "48": "icons/atc-48.png",
+    "128": "icons/atc-128.png"
+  },
+  "action": {
+    "default_title": "Air Traffic Control (ATC)",
+    "default_icon": {
+      "16": "icons/atc-16.png",
+      "32": "icons/atc-32.png"
+    }
+  }
 }

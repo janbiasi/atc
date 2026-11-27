@@ -40,7 +40,7 @@ the same thing.
 | `make fmt`              | `rust:fmt`      | format the Rust code                                                               |
 | `make install`          | `atc:install`   | static build to `~/.local/bin/atc`, made the default browser (changes your system) |
 | `make uninstall`        | `atc:uninstall` | restore the previous default browser                                               |
-| `make icons`            |                 | render the icon PNGs from `assets/icon/atc.svg`                                    |
+| `make icons`            |                 | render the icon PNGs from `assets/icon/atc.svg`, the extension's too               |
 | `make macos-app`        | `macos:app`     | build `dist/atc.app` (macOS only, untested)                                        |
 | `make native-host-dev`  |                 | register `bin/atc` as the extension's host (changes your browsers)                 |
 | `make release-artifact` |                 | build this machine's release asset into `dist/` (CI uses it)                       |
