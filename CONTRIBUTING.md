@@ -126,8 +126,10 @@ distribution. That's why the release workflow builds the macOS asset with the ru
 1. Set the version in `Cargo.toml` (`[workspace.package]`) and commit.
 2. Push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
-[`cicd.yml`](.github/workflows/cicd.yml) builds and tests on every pull request and every push to `main`. On a `v*` tag
-it also publishes a GitHub release with:
+[`cicd.yml`](.github/workflows/cicd.yml) lints, tests and builds on every pull request and every push to `main`, with the
+Nix store and cargo's dependencies cached between runs. A `v*` tag runs
+[`release.yml`](.github/workflows/release.yml) instead, which builds from scratch without any cache and publishes a
+GitHub release with:
 
 - `atc-x86_64-unknown-linux-musl.tar.gz` and `atc-aarch64-unknown-linux-musl.tar.gz` (static binaries)
 - `atc-aarch64-apple-darwin.tar.gz` (`atc.app`)

@@ -1,30 +1,72 @@
-# Builds the release assets that install.sh downloads, on every pull request
-# and every push to main, so the build is proven before a release depends on
-# it. Other branches build through their pull request, not their push, so a
-# pull request doesn't run twice. A version tag (v0.2.0) also publishes them
-# as a GitHub release; the tag must match the version in Cargo.toml.
+# Lints, tests and builds the release assets that install.sh downloads, on
+# every pull request and every push to main, so the build is proven before a
+# release depends on it. Other branches build through their pull request, not
+# their push, so a pull request doesn't run twice. Version tags build and
+# publish through release.yml instead.
 #
 # Each target builds on a native runner through `make release-artifact`.
 # Linux builds run inside devenv, like local development. The macOS build
 # uses the runner's own toolchain: Rust built inside Nix on macOS tends to
 # link libraries from /nix/store, which users don't have (the Makefile
-# refuses such a build either way).
-name: release
+# refuses such a build either way). Linting doesn't depend on the runner, so
+# it runs once, in its own job beside the builds.
+#
+# Jobs keep the Nix store (the devenv shell and the Rust toolchain it
+# unpacks) and cargo's compiled dependencies between runs. Only pushes to
+# main save these caches, and pull requests restore main's. This workflow
+# publishes nothing: release.yml has no cache steps, so a cache can't reach a
+# release.
+name: ci
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      # The build job's Linux steps use the same key, so a lint job and a
+      # build job on the same architecture share one store cache.
+      - name: Cache the Nix store
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('devenv.nix', 'devenv.yaml', 'devenv.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
+          save: ${{ github.ref == 'refs/heads/main' }}
+          # Drops paths no devenv shell uses any more (an older toolchain
+          # restored from a previous key) once the store outgrows this.
+          gc-max-store-size-linux: 4G
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: devenv
+      - name: Install devenv
+        run: nix profile add nixpkgs#devenv
+      # rust-cache keys on `rustc -vV` and reads `cargo metadata`, so it runs
+      # them inside devenv, not with the runner's own toolchain.
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cmd-format: devenv shell -- {0}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Lint
+        run: devenv shell -- make lint
+
   build:
     strategy:
       fail-fast: true
@@ -42,25 +84,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Nix and devenv
+      - name: Install Nix
         if: runner.os == 'Linux'
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Cache the Nix store
+        if: runner.os == 'Linux'
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('devenv.nix', 'devenv.yaml', 'devenv.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
+          save: ${{ github.ref == 'refs/heads/main' }}
+          gc-max-store-size-linux: 4G
       - if: runner.os == 'Linux'
         uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: devenv
-      - if: runner.os == 'Linux'
+      - name: Install devenv
+        if: runner.os == 'Linux'
         run: nix profile add nixpkgs#devenv
-      - name: Lint and test
-        if: runner.os == 'Linux'
-        run: devenv shell -- make lint test e2e
-      - name: Build release asset (Linux)
-        if: runner.os == 'Linux'
-        # The tag name reaches make through the environment, never through
-        # template expansion, so it can't inject shell code.
-        run: |
-          case "$GITHUB_REF" in refs/tags/v*) set -- VERSION="$GITHUB_REF_NAME" ;; esac
-          devenv shell -- make release-artifact "$@"
 
       - name: Install toolchain (macOS)
         if: runner.os == 'macOS'
@@ -68,40 +109,26 @@ jobs:
       - name: Install rsvg-convert (macOS)
         if: runner.os == 'macOS'
         run: brew install librsvg
+
+      # After the toolchain is in place: the cache key includes `rustc -vV`.
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cmd-format: ${{ runner.os == 'Linux' && 'devenv shell -- {0}' || '{0}' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Test and build release asset (Linux)
+        if: runner.os == 'Linux'
+        run: devenv shell -- make test e2e release-artifact
+
       - name: Test and build release asset (macOS)
         if: runner.os == 'macOS'
         run: |
           cargo test --locked --workspace
-          case "$GITHUB_REF" in refs/tags/v*) set -- VERSION="$GITHUB_REF_NAME" ;; esac
-          make release-artifact "$@"
+          make release-artifact
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: atc-${{ matrix.target }}
           path: dist/atc-${{ matrix.target }}.tar.gz
           if-no-files-found: error
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Checksums
-        run: |
-          cp install.sh dist/
-          cd dist
-          sha256sum atc-*.tar.gz install.sh > SHA256SUMS
-          cat SHA256SUMS
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
