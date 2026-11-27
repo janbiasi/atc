@@ -1,15 +1,13 @@
 # How atc routes a link
 
-What happens between clicking a link in some app and the page opening in a
-browser profile. The words used here are defined in
-[CONTEXT.md](../CONTEXT.md).
+What happens between clicking a link in some app and the page opening in a browser profile. The words used here are
+defined in [CONTEXT.md](../CONTEXT.md).
 
 ## From click to decision
 
-The system hands the link to atc as its default browser: `xdg-open` on
-Linux, the `atc.app` shim on macOS. atc works out where the link came from,
-loads the config and picks a target. Nothing here touches the browser yet,
-which is why `atc test` can stop at the end and print the decision.
+The system hands the link to atc as its default browser: `xdg-open` on Linux, the `atc.app` shim on macOS. atc works out
+where the link came from, loads the config and picks a target. Nothing here touches the browser yet, which is why
+`atc test` can stop at the end and print the decision.
 
 ```mermaid
 flowchart TD
@@ -36,18 +34,14 @@ flowchart TD
     decision -- atc open --> launch[[From decision to browser]]
 ```
 
-A rule's empty `url` or `source` list doesn't constrain it, so a rule with
-only `url` patterns matches links from any app. Routing lives in
-`atc_core::route` and is pure: the config, the URL and the sources go in, a
-decision comes out.
+A rule's empty `url` or `source` list doesn't constrain it, so a rule with only `url` patterns matches links from any
+app. Routing lives in `atc_core::route` and is pure: the config, the URL and the sources go in, a decision comes out.
 
 ## From decision to browser
 
-A decision can still fail on this machine: the profile may not exist here,
-or the browser may not be installed. atc never drops a link
-([ADR 0003](adr/0003-never-drop-a-link.md)), so it works through a list of
-attempts and stops at the first one that launches. Attempts that end up the
-same as an earlier one are skipped.
+A decision can still fail on this machine: the profile may not exist here, or the browser may not be installed. atc
+never drops a link ([ADR 0003](adr/0003-never-drop-a-link.md)), so it works through a list of attempts and stops at the
+first one that launches. Attempts that end up the same as an earlier one are skipped.
 
 ```mermaid
 flowchart TD
@@ -75,22 +69,18 @@ flowchart TD
     spawn --> launched([Launched])
 ```
 
-Every failed attempt is logged before the next one runs, so a link that
-opened in the wrong profile leaves a trace in `~/.local/state/atc/atc.log`.
-The log has the scheme and host only, because link paths often carry login
-tokens. `atc check` runs the browser and profile steps for the default
-target and every rule without opening anything.
+Every failed attempt is logged before the next one runs, so a link that opened in the wrong profile leaves a trace in
+`~/.local/state/atc/atc.log`. The log has the scheme and host only, because link paths often carry login tokens.
+`atc check` runs the browser and profile steps for the default target and every rule without opening anything.
 
-The browser gets the URL exactly as atc received it. A running browser
-takes the link over its single-instance socket, and the process atc started
-exits right away.
+The browser gets the URL exactly as atc received it. A running browser takes the link over its single-instance socket,
+and the process atc started exits right away.
 
 ## Finding the profile folder
 
-Rules name profiles the way the browser shows them ("Work"), because the
-folders behind them (`Default`, `Profile 3`) depend on the order profiles
-were created and differ between machines. Each Chromium browser keeps the
-mapping in `Local State` in its user data directory:
+Rules name profiles the way the browser shows them ("Work"), because the folders behind them (`Default`, `Profile 3`)
+depend on the order profiles were created and differ between machines. Each Chromium browser keeps the mapping in
+`Local State` in its user data directory:
 
 ```json
 { "profile": { "info_cache": {
@@ -99,8 +89,8 @@ mapping in `Local State` in its user data directory:
 } } }
 ```
 
-atc reads that file every time it resolves a profile and keeps no copy, so
-new and renamed profiles count as soon as the browser has saved the file.
+atc reads that file every time it resolves a profile and keeps no copy, so new and renamed profiles count as soon as the
+browser has saved the file.
 
 ```mermaid
 flowchart TD
@@ -119,7 +109,6 @@ flowchart TD
     hits -- several --> err3([Error: use the folder name instead])
 ```
 
-An error here fails only this attempt, and the next attempt from the chart
-above runs. When you rename a profile in the browser, rules that use the old
-name send their links to the default target until you update them.
-`atc check` shows which rules are affected.
+An error here fails only this attempt, and the next attempt from the chart above runs. When you rename a profile in the
+browser, rules that use the old name send their links to the default target until you update them. `atc check` shows
+which rules are affected.

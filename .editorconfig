@@ -13,6 +13,10 @@ indent_size = 4
 [*.rs]
 max_line_length = 100
 
+# Prose is wrapped at 120 columns (Prettier: --prose-wrap always).
+[*.md]
+max_line_length = 120
+
 [*.{yml,yaml}]
 indent_size = 2
 
