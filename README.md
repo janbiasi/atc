@@ -138,9 +138,28 @@ to atc. When a rule sends the link to another profile, atc opens it there and th
 if the tab already showed a page. Links no rule matches stay where they are: the default target only applies to links
 from other apps. See `docs/adr/0009-in-browser-routing.md`.
 
-`atc install` registers the native host with every installed browser (`atc native-host install` does only that). Then
-load the extension in each profile (`extension/README.md`) and run `atc pair`, which opens the extension's pairing page
-in every profile and tells each which profile it is.
+### Set up the extension
+
+The extension isn't in the Chrome Web Store yet, so you load it from a checkout of this repository.
+
+1. Register atc with your browsers. The install script does this as part of `atc install`; an older install needs
+   `atc native-host install` once.
+2. In the checkout, run `make icons` to render the extension's icons. Chrome won't load it without them.
+3. In each profile, open `brave://extensions` (or `chrome://extensions`), turn on developer mode, click "Load unpacked"
+   and pick the `extension/` folder.
+4. Run `atc pair`. It opens the pairing page in every profile and tells each one which profile it is.
+   `atc pair brave-origin` limits it to one browser; `atc profiles` lists the names.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/pairing-page-dark.png">
+    <img src="docs/images/pairing-page.png" width="600" alt="The pairing page, paired with brave-origin/Work">
+  </picture>
+</p>
+
+If a profile doesn't pair this way, click the extension's toolbar button and pick the profile by hand; a `?` on the
+button means the profile isn't paired. From then on, a link that a rule sends elsewhere opens in its profile, whether
+you click it or paste it into the address bar. `extension/README.md` covers trying it from a checkout and what to check.
 
 ## Contributing
 
