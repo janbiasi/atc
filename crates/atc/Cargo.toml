@@ -7,7 +7,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-atc-core = { version = "0.1.0", path = "../atc-core" }
+atc-core = { path = "../atc-core" }
 url = "2.5.9"
 
 [lints]

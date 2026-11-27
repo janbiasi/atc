@@ -123,8 +123,29 @@ distribution. That's why the release workflow builds the macOS asset with the ru
 
 ## Releasing
 
-1. Set the version in `Cargo.toml` (`[workspace.package]`) and commit.
-2. Push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
+Releases are cut by the maintainer, not by contributors. Write commit messages as
+[Conventional Commits](https://www.conventionalcommits.org): the changelog is generated from them, and only `feat`,
+`fix`, `perf` and breaking changes (`feat!:`, or a `BREAKING CHANGE:` footer) appear in it.
+
+1. On a clean, up-to-date `main`, run `make release NEXT=0.2.0`. It runs `make lint test e2e`, sets the version in
+   `Cargo.toml`, `Cargo.lock` and `extension/manifest.json` (the CLI and the extension share one version), writes
+   `CHANGELOG.md` with [git-cliff](https://git-cliff.org) (configured in `cliff.toml`), commits and tags `v0.2.0`.
+   `NEXT` is the version to release, plain `X.Y.Z`; it isn't the Makefile's `VERSION`, which is the tag a release build
+   is for.
+2. Check the commit and `CHANGELOG.md`. To back out: `git tag -d v0.2.0 && git reset --hard HEAD~1`.
+3. Push both: `git push --atomic origin main v0.2.0`.
+4. Approve the `release` environment's deployment in the workflow run.
+
+Only the maintainer can release, through two repository settings. GitHub only offers both for public repositories on
+the Free plan, so they take effect once the repository is public; until then, only collaborators can push tags at all.
+
+- A tag ruleset for `refs/tags/v*` that restricts creations, updates and deletions, with only the Repository admin
+  role allowed to bypass it. Nobody else can push a release tag.
+- The `release` environment, with the maintainer as required reviewer and a deployment tag rule for `v*`. The job that
+  publishes the release waits for that approval, even if a tag gets pushed.
+
+A check inside the workflow (on `github.actor`, say) would not help: a tag runs the workflow file as it is in the
+tagged commit, so whoever pushes the tag picks the checks.
 
 [`cicd.yml`](.github/workflows/cicd.yml) lints, tests and builds on every pull request and every push to `main`, with the
 Nix store and cargo's dependencies cached between runs. A `v*` tag runs
@@ -135,8 +156,9 @@ GitHub release with:
 - `atc-aarch64-apple-darwin.tar.gz` (`atc.app`)
 - `install.sh` and `SHA256SUMS`
 
-Each asset is built with `make release-artifact` on a native runner. A tag that doesn't match the Cargo version fails
-the build. `install.sh` downloads from the release, so the repository must be public for it to work.
+Its notes are the tag's section of `CHANGELOG.md`. Each asset is built with `make release-artifact` on a native runner.
+A tag that doesn't match the Cargo version, or an extension version that doesn't match either, fails the build.
+`install.sh` downloads from the release, so the repository must be public for it to work.
 
 ## Documentation
 

@@ -6,12 +6,14 @@ DARWIN := aarch64-apple-darwin
 # links against /nix/store, and the installed link handler must survive a
 # Nix GC.
 MUSL := $(shell uname -m | sed 's/arm64/aarch64/')-unknown-linux-musl
-# The release tag a release build is for; must match the Cargo version.
+# The release tag a release build is for; must match the Cargo version,
+# which the extension's manifest shares.
 CARGO_VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+MANIFEST_VERSION := $(shell sed -n 's/.*"version": "\(.*\)".*/\1/p' extension/manifest.json)
 VERSION ?= v$(CARGO_VERSION)
 SHELL_SCRIPTS := install.sh tests/e2e/*.sh packaging/macos/build.sh
 
-.PHONY: build test e2e lint fmt install uninstall macos-app icons release-artifact native-host-dev
+.PHONY: build test e2e lint fmt install uninstall macos-app icons release release-artifact native-host-dev
 
 build:
 	cargo build --locked
@@ -84,10 +86,31 @@ e2e: build
 	./tests/e2e/installer.sh $(CURDIR)/bin/atc
 	./tests/e2e/native-host.sh $(CURDIR)/bin/atc
 
+# Maintainers only (see CONTRIBUTING.md). Prepares release NEXT=X.Y.Z on a
+# clean main: sets the version in Cargo.toml, Cargo.lock and the extension's
+# manifest, writes CHANGELOG.md, then commits and tags. Pushing is up to you.
+# Plain X.Y.Z only: Chrome refuses a manifest version like 1.0.0-rc.1.
+release:
+	@echo "$(NEXT)" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$' || { echo "usage: make release NEXT=X.Y.Z"; exit 1; }
+	@test "$$(git branch --show-current)" = main || { echo "releases are made from main"; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "commit or stash your changes first"; exit 1; }
+	@! git rev-parse -q --verify "refs/tags/v$(NEXT)" >/dev/null || { echo "tag v$(NEXT) already exists"; exit 1; }
+	@git cliff --tag v$(NEXT) --unreleased --strip all 2>/dev/null | grep -q '^- ' || { echo "nothing to release: no feat, fix or perf commits since the last release"; exit 1; }
+	$(MAKE) lint test e2e
+	sed -i.bak 's/^version = ".*"/version = "$(NEXT)"/' Cargo.toml && rm Cargo.toml.bak
+	sed -i.bak 's/"version": ".*"/"version": "$(NEXT)"/' extension/manifest.json && rm extension/manifest.json.bak
+	cargo update --workspace --offline
+	git cliff --tag v$(NEXT) --output CHANGELOG.md
+	git add Cargo.toml Cargo.lock extension/manifest.json CHANGELOG.md
+	git commit -m "chore: release v$(NEXT)"
+	git tag -a v$(NEXT) -m "atc v$(NEXT)"
+	@echo "Check the commit and CHANGELOG.md, then: git push --atomic origin main v$(NEXT)"
+
 # What CI attaches to a release, for this machine:
 # dist/atc-<target>.tar.gz with the static binary (Linux) or atc.app (macOS).
 release-artifact:
 	@test "$(VERSION)" = "v$(CARGO_VERSION)" || { echo "tag $(VERSION) doesn't match Cargo version $(CARGO_VERSION)"; exit 1; }
+	@test "$(MANIFEST_VERSION)" = "$(CARGO_VERSION)" || { echo "extension version $(MANIFEST_VERSION) doesn't match Cargo version $(CARGO_VERSION)"; exit 1; }
 	mkdir -p dist
 ifeq ($(UNAME),Linux)
 	cargo build --locked --release --target $(MUSL) -p atc
