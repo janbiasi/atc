@@ -58,7 +58,7 @@ impl Rule {
     /// Human-readable rule name for logs; `index` is the rule's position.
     pub fn label(&self, index: usize) -> String {
         if self.name.is_empty() {
-            format!("rule #{}", index + 1)
+            format!("rule #{}", index.saturating_add(1))
         } else {
             self.name.clone()
         }

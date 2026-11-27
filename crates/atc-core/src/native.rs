@@ -299,6 +299,10 @@ pub fn pair_targets(cfg: &Config, only: &[String]) -> Vec<(String, browser::Prof
 // ---- host manifests ----
 
 /// The native-messaging manifest pointing the browser at `exe`.
+#[expect(
+    clippy::expect_used,
+    reason = "a map of strings and JSON values always serializes"
+)]
 pub fn manifest(exe: &Path) -> String {
     let m = BTreeMap::from([
         ("name", serde_json::json!(HOST_NAME)),

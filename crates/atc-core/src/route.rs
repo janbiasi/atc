@@ -60,10 +60,7 @@ pub fn match_url(pattern: &str, u: &Url) -> bool {
     if let Some(re) = pattern.strip_prefix("re:") {
         return Regex::new(re).is_ok_and(|re| re.is_match(u.as_str()));
     }
-    let pattern = match pattern.find("://") {
-        Some(i) => &pattern[i + 3..],
-        None => pattern,
-    };
+    let pattern = pattern.split_once("://").map_or(pattern, |(_, rest)| rest);
     let (host_pat, path_pat) = match pattern.split_once('/') {
         Some((h, p)) => (h, Some(p)),
         None => (pattern, None),

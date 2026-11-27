@@ -256,18 +256,21 @@ pub fn launch(exe: &Path, args: &[String]) -> Result<()> {
 /// Puts the browser in its own session so it outlives atc and is not tied
 /// to the terminal or app that opened the link.
 #[cfg(unix)]
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "pre_exec and setsid are unsafe")]
 fn detach(cmd: &mut Command) {
     use std::os::unix::process::CommandExt;
+    let new_session = || {
+        // SAFETY: setsid(2) takes no arguments and only moves the calling
+        // process into a new session.
+        if unsafe { libc::setsid() } == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    };
     // SAFETY: the closure runs in the forked child before exec and only
     // calls setsid(2), which is async-signal-safe.
     unsafe {
-        cmd.pre_exec(|| {
-            if libc::setsid() == -1 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
+        cmd.pre_exec(new_session);
     }
 }
 

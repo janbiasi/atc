@@ -96,7 +96,7 @@ fn main() -> ExitCode {
 /// closed pipe. Restoring the default makes atc exit quietly instead, like
 /// other command-line tools.
 #[cfg(unix)]
-#[allow(unsafe_code)]
+#[expect(unsafe_code, reason = "libc::signal is an FFI call")]
 fn restore_sigpipe() {
     // SAFETY: runs first in main, before any other thread exists, and
     // SIG_DFL is a valid disposition for SIGPIPE.
@@ -554,6 +554,10 @@ fn append_log(p: &Path, line: &str) -> std::io::Result<()> {
 }
 
 /// The current time as RFC 3339 in UTC, e.g. `2026-11-26T22:05:26Z`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "days since 1970 fit in 48 bits, so no step of the date math can overflow an i64"
+)]
 fn utc_timestamp() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
