@@ -21,7 +21,7 @@ This leaves your default browser and your installed atc alone.
    Chrome won't load the extension without them, `make icons` does only this), and registers `bin/atc` as the host with
    every installed browser. `bin/atc native-host install --dry-run` lists the files it writes;
    `bin/atc native-host uninstall` removes them.
-2. In each profile you want to test, open `brave://extensions` (or `chrome://extensions`), turn on developer mode and
+2. In each profile you want to test, open `chrome://extensions`, turn on developer mode and
    "Load unpacked" this folder. The ID shown must be `fcobndelpkknfinjiekjpiigdnidmgpn`. Before you remove this
    checkout, run `bin/atc native-host uninstall`, or the browsers keep pointing at its `bin/atc`.
 3. `bin/atc pair --dry-run brave-origin` (a browser name from `bin/atc profiles`) shows what it would open; without

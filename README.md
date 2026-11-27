@@ -96,8 +96,8 @@ with flowcharts.
 
 ## Gotchas
 
-- Brave can offer to "make Brave your default browser" again; saying yes replaces atc. Run `atc install` again to fix
-  it.
+- Your browser can offer to make itself the default browser again; saying yes replaces atc. Run `atc install` again to
+  fix it.
 - Tools that read `$BROWSER` instead of using `xdg-open` bypass atc. Set `BROWSER=atc` (it is on your PATH) if you want
   them routed too.
 - The atc path is written into `atc.desktop`, so it must not contain spaces (xdg-open's generic launcher can't handle
@@ -148,7 +148,7 @@ The extension isn't in the Chrome Web Store yet, so you load it from a checkout 
 1. Register atc with your browsers. The install script does this as part of `atc install`; an older install needs
    `atc native-host install` once.
 2. In the checkout, run `make icons` to render the extension's icons. Chrome won't load it without them.
-3. In each profile, open `brave://extensions` (or `chrome://extensions`), turn on developer mode, click "Load unpacked"
+3. In each profile, open `chrome://extensions`, turn on developer mode, click "Load unpacked"
    and pick the `extension/` folder.
 4. Run `atc pair`. It opens the pairing page in every profile and tells each one which profile it is.
    `atc pair brave-origin` limits it to one browser; `atc profiles` lists the names.
