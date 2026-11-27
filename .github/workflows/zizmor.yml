@@ -1,11 +1,13 @@
 # Audits the GitHub workflows and the Dependabot config with zizmor whenever
-# they or zizmor's config change.
+# they or zizmor's config change: on a pull request, and again once it lands
+# on main. Pushes to other branches are left to the pull request run, so a
+# pull request gets one zizmor check instead of two.
 # Findings fail the job and show in its log; the config is .github/zizmor.yml.
 name: zizmor
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - ".github/workflows/**"
       - ".github/dependabot.yml"
