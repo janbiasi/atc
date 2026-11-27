@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "description": "Type-checks extension/ (plain JS with JSDoc, no build step). `make lint` runs it.",
+  "devDependencies": {
+    "@types/chrome": "0.3.7",
+    "typescript": "6.0.3"
+  }
+}

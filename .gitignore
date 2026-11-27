@@ -11,3 +11,4 @@ devenv.local.nix
 
 # The extension signing key pins its ID; never commit it.
 /extension-key.pem
+/node_modules/

@@ -27,7 +27,7 @@ endif
 
 # zizmor runs its offline audits only; the zizmor workflow also runs the
 # online ones.
-lint:
+lint: node_modules
 	cargo fmt --all --check
 	cargo clippy --locked --workspace --all-targets -- -D warnings
 ifeq ($(UNAME),Linux)
@@ -36,6 +36,13 @@ endif
 	shellcheck $(SHELL_SCRIPTS)
 	actionlint
 	zizmor --offline .
+	node_modules/.bin/tsc -p extension
+
+# The extension is plain JavaScript loaded as is; TypeScript only checks it
+# against Chrome's API types (`// @ts-check` and JSDoc), it never emits.
+node_modules: package.json package-lock.json
+	npm ci --ignore-scripts --no-fund --no-audit
+	touch node_modules
 
 # Registers bin/atc as the extension's native host with your installed
 # browsers, without touching the default browser. For trying the extension

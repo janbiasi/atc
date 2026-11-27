@@ -26,6 +26,8 @@
       pkgs.shellcheck
       pkgs.actionlint
       pkgs.zizmor
+      # `make lint` type-checks the extension with tsc.
+      pkgs.nodejs
     ]
     # xdg-open / xdg-mime are what `make e2e` drives on Linux.
     ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.xdg-utils ];

@@ -40,6 +40,12 @@ What to look for:
 - Logins (OAuth/SSO redirects) never move.
 - `~/.local/state/atc/atc.log` shows an `in-browser` line for each move.
 
+## Type checking
+
+The JavaScript is loaded as is: no build step, no bundler. Each file starts with `// @ts-check` and uses JSDoc types,
+and `make lint` runs `tsc -p extension` against `@types/chrome` (pinned in the root `package.json`). TypeScript never
+emits anything.
+
 ## The ID and key
 
 `manifest.json` has a `key`, so the extension ID is the same wherever it is loaded: `fcobndelpkknfinjiekjpiigdnidmgpn`.

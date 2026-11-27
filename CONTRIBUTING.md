@@ -35,7 +35,7 @@ the same thing.
 | ----------------------- | --------------- | ---------------------------------------------------------------------------------- |
 | `make build`            | `rust:build`    | debug build, copied to `bin/atc`                                                   |
 | `make test`             | `rust:test`     | unit tests; on Linux also type-checks the macOS build                              |
-| `make lint`             | `rust:lint`     | `rustfmt --check`, clippy for Linux and macOS, shellcheck, actionlint, zizmor      |
+| `make lint`             | `rust:lint`     | `rustfmt --check`, clippy (Linux, macOS), shellcheck, actionlint, zizmor, `tsc`    |
 | `make e2e`              | `rust:e2e`      | end-to-end scripts in `tests/e2e/` (Linux only)                                    |
 | `make fmt`              | `rust:fmt`      | format the Rust code                                                               |
 | `make install`          | `atc:install`   | static build to `~/.local/bin/atc`, made the default browser (changes your system) |
@@ -103,7 +103,7 @@ A Cargo workspace:
     - `native`: the native host for the extension: protocol, the stay-or-move decision for in-browser links, pairing
       URLs, host manifests.
 - `install.sh`: installer and updater (POSIX sh).
-- `extension`: the browser extension, plain JavaScript (see `extension/README.md`).
+- `extension`: the browser extension, plain JavaScript with `// @ts-check` (see `extension/README.md`).
 - `packaging/macos`: the Swift shim and `Info.plist` for `atc.app`.
 - `tests/e2e`: the end-to-end scripts.
 - `assets/icon`: the icon master (`atc.svg`).
