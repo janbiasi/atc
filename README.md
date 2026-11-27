@@ -1,5 +1,8 @@
 <h1 align="center">
-  <img src="assets/icon/atc.svg" width="128" alt=""><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/icon/atc-dark.svg">
+    <img src="assets/icon/atc.svg" width="128" alt="">
+  </picture><br>
   atc
 </h1>
 
