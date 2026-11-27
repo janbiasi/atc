@@ -112,3 +112,85 @@ flowchart TD
 An error here fails only this attempt, and the next attempt from the chart above runs. When you rename a profile in the
 browser, rules that use the old name send their links to the default target until you update them. `atc check` shows
 which rules are affected.
+
+## Links inside the browser
+
+A link clicked inside a browser profile, or a URL typed into its address bar, never reaches the system's URL handler, so
+the steps above don't see it. The extension, installed in each profile, catches these in-browser links and asks the
+native host, `atc native-host`, where they belong. The decision uses the same rules, with two differences
+([ADR 0009](adr/0009-in-browser-routing.md)): only a matching rule moves a link, because the link is already open
+somewhere, and there are no fallbacks, because staying where it is already keeps the link.
+
+### Pairing
+
+Chromium doesn't tell an extension which profile it runs in, so atc tells it once per profile.
+`atc native-host install` (also part of `atc install`) writes a manifest into each browser's `NativeMessagingHosts`
+folder: it tells the browser where the atc binary is, and that only this extension may start it. `atc pair` then opens
+the extension's pairing page in every profile, naming the profile it opened the page in.
+
+```mermaid
+sequenceDiagram
+    actor user as You
+    participant atc as atc pair
+    participant browser as Browser profile "Work"
+    participant page as Pairing page
+    participant host as atc native-host
+    user->>atc: atc pair brave
+    atc->>browser: brave --profile-directory="Profile 1"<br/>…/options.html#browser=brave&profile=Profile+1
+    browser->>page: open the pairing page
+    page->>host: hello
+    host-->>page: installed browsers and their profiles
+    alt the URL names a profile atc listed
+        page->>page: keep {brave, Profile 1} in this profile's storage
+    else opened any other way
+        user->>page: pick the profile by hand
+    end
+```
+
+An unpaired extension does nothing. The pairing stores the profile folder, not the display name, so renaming a profile
+doesn't break it.
+
+### One navigation
+
+The extension waits until Chromium commits a top-level page, because only then does it say how the user got there. That
+is what keeps logins working: a redirect never moves, so a sign-in flow that passes a rule's URL stays in its profile.
+
+```mermaid
+flowchart TD
+    nav([A top-level page commits]) --> kind{"How did it start?"}
+    kind -- "a clicked link, no qualifiers" --> paired
+    kind -- "typed or pasted into the address bar" --> paired
+    kind -- "redirect, back/forward, reload,<br/>bookmark, search, form" --> ignore([Leave it alone])
+    paired{Paired?} -- no --> ignore
+    paired -- yes --> ask["Send {route, URL, this profile}<br/>to atc native-host"]
+    ask --> reply{Reply}
+    reply -- "no reply, error, stay" --> ignore
+    reply -- moved --> fresh{"Had the tab shown<br/>a web page before?"}
+    fresh -- no --> close([Close the tab])
+    fresh -- yes --> back([Go back to the previous page])
+```
+
+The browser starts `atc native-host` for each message and talks to it over stdin and stdout; nothing keeps running in
+between. A link atc opens arrives in the target profile on the browser's command line, so it doesn't count as a click
+there and isn't routed a second time.
+
+### The native host's decision
+
+```mermaid
+flowchart TD
+    req(["route: URL, this browser and profile"]) --> cfg{Config readable?}
+    cfg -- no --> stay([Stay])
+    cfg -- yes --> rules["Try the rules in order,<br/>with this browser as the source"]
+    rules --> matched{A rule matches?}
+    matched -- no --> stay
+    matched -- yes --> resolve{"Its browser and profile folder<br/>resolve on this machine?"}
+    resolve -- no --> stay
+    resolve -- yes --> same{"Same browser and profile<br/>as the link is in?"}
+    same -- yes --> stay
+    same -- no --> launch["Start the browser:<br/>--profile-directory=FOLDER URL"]
+    launch -- fails --> stay
+    launch -- launches --> moved(["Moved: log scheme://host -> target"])
+```
+
+The source for an in-browser link is the browser itself (e.g. `brave`), on Linux and macOS alike. A rule with
+`source = ["slack"]` never matches inside the browser, and `source = ["brave"]` matches links clicked in Brave.

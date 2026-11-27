@@ -118,10 +118,17 @@ Desktop & Dock > Default web browser.
 On macOS, `source` patterns match the sending app's name and bundle id (e.g. `Slack`, `com.tinyspeck.slackmacgap`). The
 macOS browser paths in `crates/atc-core/src/browser.rs` follow each vendor's usual layout and are not verified yet.
 
-## Not done yet
+## Links clicked inside the browser (draft)
 
-Routing links clicked inside the browser needs a browser extension and a native messaging host (`atc native-host`),
-which would call the same `route` and `opener`.
+Links you click inside a profile don't go through the system, so atc also ships an extension (`extension/`) and a native
+host (`atc native-host`). The extension sends each link you click, and each URL you type or paste into the address bar,
+to atc. When a rule sends the link to another profile, atc opens it there and the extension closes the tab, or goes back
+if the tab already showed a page. Links no rule matches stay where they are: the default target only applies to links
+from other apps. See `docs/adr/0009-in-browser-routing.md`.
+
+`atc install` registers the native host with every installed browser (`atc native-host install` does only that). Then
+load the extension in each profile (`extension/README.md`) and run `atc pair`, which opens the extension's pairing page
+in every profile and tells each which profile it is.
 
 ## Contributing
 

@@ -92,6 +92,22 @@ What the installer writes to say it installed atc, which version, and where. `at
 has one.
 _Avoid_: marker, receipt, manifest
 
+**Extension**:
+atc's browser extension, installed in each profile. It sends links clicked inside the browser to the native host and
+closes the tab once the link has moved.
+_Avoid_: plugin, add-on
+
 **Native host**:
-A planned atc mode a browser extension talks to, for moving links clicked inside the browser to another profile.
+The atc mode the extension talks to (`atc native-host`). It routes in-browser links and starts the browser for those
+that move.
 _Avoid_: helper, daemon
+
+**In-browser link**:
+A link clicked, or a URL typed into the address bar, inside a browser profile rather than opened by another app. It
+moves only when a rule matches; otherwise it stays where it is.
+_Avoid_: internal link
+
+**Pairing**:
+Telling a profile's extension which browser and profile it runs in. Extensions can't find this out themselves, so atc
+assigns it.
+_Avoid_: registration, setup

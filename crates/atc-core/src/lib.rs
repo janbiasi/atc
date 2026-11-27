@@ -7,6 +7,7 @@
 pub mod browser;
 pub mod config;
 pub mod install;
+pub mod native;
 pub mod opener;
 pub mod route;
 pub mod source;

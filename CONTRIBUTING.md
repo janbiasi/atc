@@ -42,6 +42,7 @@ the same thing.
 | `make uninstall`        | `atc:uninstall` | restore the previous default browser                                               |
 | `make icons`            |                 | render the icon PNGs from `assets/icon/atc.svg`                                    |
 | `make macos-app`        | `macos:app`     | build `dist/atc.app` (macOS only, untested)                                        |
+| `make native-host-dev`  |                 | register `bin/atc` as the extension's host (changes your browsers)                 |
 | `make release-artifact` |                 | build this machine's release asset into `dist/` (CI uses it)                       |
 
 Before opening a pull request, run `make lint test e2e`.
@@ -80,6 +81,7 @@ the static release binary:
 - `xdg-open.sh`: the real system path (`atc install`, then `xdg-open URL`, `atc.desktop`, atc, stub browser) and
   uninstall.
 - `installer.sh`: `install.sh` and `atc update`, against fake releases served from `file://` URLs.
+- `native-host.sh`: the native host, spoken to the way the browser does, plus `atc pair` and the host manifests.
 
 They run in a temporary `HOME` and XDG dirs, with decoy browsers on `PATH`, so they never touch your session. Keep it
 that way: a new case uses the script's `pass`/`fail`/`check` helpers and the stubs, never a real browser or your real
@@ -91,14 +93,17 @@ A Cargo workspace:
 
 - `crates/atc`: the router binary. Argument parsing and output only.
 - `crates/atc-core`: everything else, shared with the planned config editor:
-  - `route`: the pure decision function `route(config, url, sources)`. No I/O.
-  - `opener`: turns a decision into a running browser, with the fallback chain.
-  - `browser`: built-in browsers per OS, profile lookup from `Local State`, launching.
-  - `config`: loading the config and the overlay; config and state paths.
-  - `source`: which app opened the link (Linux: `/proc`).
-  - `install`: default-browser registration (Linux: xdg-mime).
-  - `update`: the install record and handing off to `install.sh`.
+    - `route`: the pure decision function `route(config, url, sources)`. No I/O.
+    - `opener`: turns a decision into a running browser, with the fallback chain.
+    - `browser`: built-in browsers per OS, profile lookup from `Local State`, launching.
+    - `config`: loading the config and the overlay; config and state paths.
+    - `source`: which app opened the link (Linux: `/proc`).
+    - `install`: default-browser registration (Linux: xdg-mime).
+    - `update`: the install record and handing off to `install.sh`.
+    - `native`: the native host for the extension: protocol, the stay-or-move decision for in-browser links, pairing
+      URLs, host manifests.
 - `install.sh`: installer and updater (POSIX sh).
+- `extension`: the browser extension, plain JavaScript (see `extension/README.md`).
 - `packaging/macos`: the Swift shim and `Info.plist` for `atc.app`.
 - `tests/e2e`: the end-to-end scripts.
 - `assets/icon`: the icon master (`atc.svg`).

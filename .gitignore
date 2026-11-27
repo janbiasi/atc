@@ -8,3 +8,6 @@
 .devenv*
 devenv.local.nix
 .pre-commit-config.yaml
+
+# The extension signing key pins its ID; never commit it.
+/extension-key.pem

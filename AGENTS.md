@@ -6,8 +6,8 @@ profile. See `README.md` for usage, `CONTRIBUTING.md` for the setup and commands
 ## Working on atc
 
 - Keep `atc_core::route` pure: routing takes the config, the URL and the sources, and returns a target. Launching and
-  fallback live in `atc_core::opener`. Every entry point (the router, the macOS shim via the router, the future config
-  editor and native host) goes through `atc-core`, so `crates/atc` stays a thin wrapper.
+  fallback live in `atc_core::opener`. Every entry point (the router, the macOS shim via the router, the native host,
+  the future config editor) goes through `atc-core`, so `crates/atc` stays a thin wrapper.
 - OS-specific code sits behind `#[cfg(target_os = ...)]`. On Linux, `make test` and `make lint` also check and clippy
   the `aarch64-apple-darwin` target, so a macOS-only break shows up there.
 - The browser gets the URL string exactly as received; the parsed `Url` is only for matching and the log.
@@ -25,6 +25,8 @@ profile. See `README.md` for usage, `CONTRIBUTING.md` for the setup and commands
 - Use invented profile names in examples, tests and docs ("Work", "Personal"). Real profile names identify employers and
   clients.
 - The macOS shim (`packaging/macos/`) and the darwin browser paths have never run on a Mac. Say so when touching them.
+- The extension (`extension/`) is plain JavaScript with no build step, tried by hand in Brave Origin on Linux only. Its
+  ID is pinned by the `key` in its manifest and must match `atc_core::native::EXTENSION_ID`.
 
 ## Agent skills
 

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Air Traffic Control (ATC)",
+  "description": "Moves links you click or type to the browser profile your atc rules pick.",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs0fa98yj6GrnUgV1XQeASHF1gKFNlkW1w4YJHz+CER8O83w5YmnIFJF22fsruiwxV1D6v2wY6+Qprn+PFHyk0BvzAWfi4mHV5A15yawccKtx85wyQZ29YRPVIW6y+uwaKWJ2LzWwmjMrOjb2jVbpPqipZSyeHFqLL9fR+VD/P5EvhMf7EqjdysMUHmkHXMC7f3IaS3IORzItiTh+rG/lZM8eZYqfYpqiODuBNPrOO0TohIO3bGybO0OMvvRIVT2HBLt0gUG6yY26uf2RO85t6n7RykHfe/NVpg0cznz5PJP1WdM37TRgghGbsv081k0K7ZqC2ZlzZmVfovXiTYTO4wIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["nativeMessaging", "webNavigation", "storage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": { "default_title": "Air Traffic Control (ATC)" }
+}

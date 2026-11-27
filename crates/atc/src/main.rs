@@ -6,14 +6,14 @@
 //! else lives in `atc-core`.
 
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use atc_core::config::{self, Config};
 use atc_core::opener::{self, Attempt};
-use atc_core::{Error, Result, browser, install, route, source, update};
+use atc_core::{Error, Result, browser, install, native, route, source, update};
 use url::Url;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -31,6 +31,10 @@ usage:
   atc install [--dry-run] [--exec PATH]   make atc the default browser
   atc uninstall [--dry-run]           restore the previous default browser
   atc update [--check]                update an install made by install.sh
+  atc pair [--dry-run] [BROWSER]...   open the extension's pairing page in every profile
+  atc native-host                     serve the browser extension (the browser runs this)
+  atc native-host install [--dry-run] [--exec PATH]   register only the extension's host
+  atc native-host uninstall [--dry-run]
   atc version
 
 config: {} (overlay: {})
@@ -58,6 +62,12 @@ fn main() -> ExitCode {
         "install" => cmd_install(rest),
         "uninstall" => cmd_uninstall(rest),
         "update" => cmd_update(rest),
+        // The browser starts a native host with the extension's origin as
+        // the first argument. Checked before the URL arm below, which would
+        // otherwise try to open the origin as a link.
+        "native-host" => cmd_native_host_group(rest),
+        _ if native::is_caller_origin(cmd) => cmd_native_host(),
+        "pair" => cmd_pair(rest),
         "version" | "--version" => {
             println!("atc {VERSION}");
             Ok(())
@@ -389,9 +399,9 @@ profile = "{default}"
 
 // ---- install ----
 
-fn cmd_install(args: &[String]) -> Result<()> {
-    let flags = parse_flags(args, &["--dry-run", "--exec"])?;
-    let exe = match flags.exec {
+/// The atc binary to register: `--exec` or this one. Must be absolute.
+fn exec_path(exec: Option<String>) -> Result<PathBuf> {
+    let exe = match exec {
         Some(p) => PathBuf::from(p),
         None => std::env::current_exe()?,
     };
@@ -401,11 +411,23 @@ fn cmd_install(args: &[String]) -> Result<()> {
             exe.display()
         )));
     }
+    Ok(exe)
+}
+
+fn cmd_install(args: &[String]) -> Result<()> {
+    let flags = parse_flags(args, &["--dry-run", "--exec"])?;
+    let exe = exec_path(flags.exec)?;
+    // The native-host manifests come first: they work on every OS, while
+    // the default-browser registration below is Linux-only.
+    let cfg = config::load().map(|(c, _)| c).unwrap_or_default();
+    native::install(&cfg, &exe, flags.dry_run, &mut |s| println!("{s}"))?;
     install::install(&exe, flags.dry_run, &mut |s| println!("{s}"))
 }
 
 fn cmd_uninstall(args: &[String]) -> Result<()> {
     let flags = parse_flags(args, &["--dry-run"])?;
+    let cfg = config::load().map(|(c, _)| c).unwrap_or_default();
+    native::uninstall(&cfg, flags.dry_run, &mut |s| println!("{s}"));
     install::uninstall(flags.dry_run, &mut |s| println!("{s}"))
 }
 
@@ -416,6 +438,89 @@ fn cmd_update(args: &[String]) -> Result<()> {
     let installed = update::read_record(&update::record_path())?;
     update::check_owned(&installed, &std::env::current_exe()?)?;
     update::run_installer(&installed, flags.check)
+}
+
+// ---- native host ----
+
+/// `atc native-host` serves the extension; `install` and `uninstall` only
+/// register the host with the browsers, leaving the default browser alone.
+fn cmd_native_host_group(args: &[String]) -> Result<()> {
+    let cfg = || config::load().map(|(c, _)| c).unwrap_or_default();
+    match args.split_first() {
+        None => cmd_native_host(),
+        Some((sub, rest)) if sub == "install" => {
+            let flags = parse_flags(rest, &["--dry-run", "--exec"])?;
+            let exe = exec_path(flags.exec)?;
+            native::install(&cfg(), &exe, flags.dry_run, &mut |s| println!("{s}"))
+        }
+        Some((sub, rest)) if sub == "uninstall" => {
+            let flags = parse_flags(rest, &["--dry-run"])?;
+            native::uninstall(&cfg(), flags.dry_run, &mut |s| println!("{s}"));
+            Ok(())
+        }
+        Some((sub, _)) => Err(Error::new(format!(
+            "unknown native-host command \"{sub}\" (install, uninstall, or none to serve)"
+        ))),
+    }
+}
+
+/// Opens the extension's pairing page in every profile (or only those of
+/// the named browsers), each telling the page which profile it is in.
+fn cmd_pair(args: &[String]) -> Result<()> {
+    let flags = parse_flags(args, &["--dry-run"])?;
+    let cfg = config::load().map(|(c, _)| c).unwrap_or_default();
+    let targets = native::pair_targets(&cfg, &flags.positional);
+    if targets.is_empty() {
+        let mut found: Vec<String> = native::pair_targets(&cfg, &[])
+            .into_iter()
+            .map(|(b, _)| b)
+            .collect();
+        found.dedup();
+        return Err(Error::new(if found.is_empty() {
+            "no installed browser with profiles found".to_string()
+        } else {
+            format!(
+                "no profiles for {} (installed: {})",
+                flags.positional.join(", "),
+                found.join(", ")
+            )
+        }));
+    }
+    for (browser_name, profile) in targets {
+        let url = native::pairing_url(&browser_name, &profile.dir);
+        let (exe, args) = opener::command(&cfg, &browser_name, &profile.dir, &url)?;
+        println!("{browser_name}/{} ({})", profile.name, profile.dir);
+        if flags.dry_run {
+            println!("  {} {}", exe.display(), quote_args(&args));
+        } else {
+            browser::launch(&exe, &args)?;
+        }
+    }
+    Ok(())
+}
+
+/// Serves the extension over stdin/stdout. stdout carries only protocol
+/// frames, so everything else goes to stderr and the log.
+fn cmd_native_host() -> Result<()> {
+    let cfg = match config::load() {
+        Ok((cfg, warnings)) => {
+            for w in warnings {
+                logln(&format!("warning: {w}"));
+            }
+            Some(cfg)
+        }
+        Err(e) => {
+            logln(&format!("native host: config error, moving no links: {e}"));
+            None
+        }
+    };
+    native::serve(
+        cfg.as_ref(),
+        &mut io::stdin().lock(),
+        &mut io::stdout().lock(),
+        browser::launch,
+        |l| logln(&l),
+    )
 }
 
 // ---- logging ----

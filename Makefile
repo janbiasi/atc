@@ -11,7 +11,7 @@ CARGO_VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -
 VERSION ?= v$(CARGO_VERSION)
 SHELL_SCRIPTS := install.sh tests/e2e/*.sh packaging/macos/build.sh
 
-.PHONY: build test e2e lint fmt install uninstall macos-app icons release-artifact
+.PHONY: build test e2e lint fmt install uninstall macos-app icons release-artifact native-host-dev
 
 build:
 	cargo build --locked
@@ -36,6 +36,12 @@ endif
 	shellcheck $(SHELL_SCRIPTS)
 	actionlint
 	zizmor --offline .
+
+# Registers bin/atc as the extension's native host with your installed
+# browsers, without touching the default browser. For trying the extension
+# from a checkout; `atc native-host uninstall` undoes it.
+native-host-dev: build
+	./bin/atc native-host install --exec $(CURDIR)/bin/atc
 
 fmt:
 	cargo fmt --all
@@ -65,6 +71,7 @@ e2e: build
 	./tests/e2e/route.sh $(CURDIR)/bin/atc
 	./tests/e2e/xdg-open.sh $(CURDIR)/bin/atc
 	./tests/e2e/installer.sh $(CURDIR)/bin/atc
+	./tests/e2e/native-host.sh $(CURDIR)/bin/atc
 
 # What CI attaches to a release, for this machine:
 # dist/atc-<target>.tar.gz with the static binary (Linux) or atc.app (macOS).
