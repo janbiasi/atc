@@ -38,6 +38,8 @@ the same thing.
 | `make lint`             | `rust:lint`     | `rustfmt --check`, clippy (Linux, macOS), shellcheck, actionlint, zizmor, `tsc`    |
 | `make e2e`              | `rust:e2e`      | end-to-end scripts in `tests/e2e/` (Linux only)                                    |
 | `make fmt`              | `rust:fmt`      | format the Rust code                                                               |
+| `make bench`            |                 | time `atc test` as a fresh process per link, on several configs (musl on Linux)    |
+| `make bench-compare`    |                 | the same, against atc built at `BASE=<commit>`, the two alternating (CI uses it)   |
 | `make install`          | `atc:install`   | static build to `~/.local/bin/atc`, made the default browser (changes your system) |
 | `make uninstall`        | `atc:uninstall` | restore the previous default browser                                               |
 | `make icons`            |                 | render the light and dark icon PNGs from `assets/icon/`, the extension's too       |

@@ -13,7 +13,7 @@ MANIFEST_VERSION := $(shell sed -n 's/.*"version": "\(.*\)".*/\1/p' extension/ma
 VERSION ?= v$(CARGO_VERSION)
 SHELL_SCRIPTS := install.sh tests/e2e/*.sh packaging/macos/build.sh
 
-.PHONY: build test e2e lint fmt install uninstall macos-app icons release release-artifact native-host-dev
+.PHONY: build test e2e bench bench-compare lint fmt install uninstall macos-app icons release release-artifact native-host-dev
 
 build:
 	cargo build --locked
@@ -89,6 +89,34 @@ e2e: build
 	./tests/e2e/xdg-open.sh $(CURDIR)/bin/atc
 	./tests/e2e/installer.sh $(CURDIR)/bin/atc
 	./tests/e2e/native-host.sh $(CURDIR)/bin/atc
+
+# Times `atc test` as a fresh process per link (crates/atc/benches/route.rs).
+# On Linux it builds the static musl target, like a release: musl's
+# allocator is where the glob regression showed. Flags go in BENCH_ARGS.
+BENCH_TARGET := $(if $(filter Linux,$(UNAME)),--target $(MUSL))
+bench:
+	cargo bench --locked -p atc --bench route $(BENCH_TARGET) -- $(BENCH_ARGS)
+
+# Times the working tree against atc built at BASE (a commit), alternating
+# the two binaries run by run, and also appends the table to BENCH_OUT when
+# set (CI passes the job summary). BASE needs no benchmark of its own; if it
+# doesn't build, this tree is timed alone. The base gets its own target dir:
+# cargo hashes workspace crates by their path relative to the workspace, so
+# in a shared one it takes the base for the tree it already built.
+BENCH_BASE_BIN := target/bench-base/target/$(if $(BENCH_TARGET),$(MUSL)/)release/atc
+bench-compare:
+	@test -n "$(BASE)" || { echo "usage: make bench-compare BASE=<commit>"; exit 1; }
+	rm -rf target/bench-base target/bench-base-atc
+	mkdir -p target/bench-base
+	@if git cat-file -e "$(BASE)^{commit}" 2>/dev/null \
+		&& git archive "$(BASE)" | tar -x -C target/bench-base \
+		&& (cd target/bench-base && cargo build --locked --release -p atc $(BENCH_TARGET)) \
+		&& cp $(BENCH_BASE_BIN) target/bench-base-atc; then :; \
+	else \
+		echo "bench-compare: can't build atc at $(BASE); timing this tree alone"; \
+	fi
+	against=; [ ! -x target/bench-base-atc ] || against="--against $(CURDIR)/target/bench-base-atc"; \
+	$(MAKE) bench BENCH_ARGS="$$against $(if $(BENCH_OUT),--out $(BENCH_OUT))"
 
 # Maintainers only (see CONTRIBUTING.md). Prepares release NEXT=X.Y.Z on a
 # clean main: sets the version in Cargo.toml, Cargo.lock and the extension's
