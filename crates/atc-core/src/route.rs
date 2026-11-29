@@ -1,7 +1,10 @@
 //! Deciding where a link goes. Pure: no I/O and no OS calls, so the router,
 //! the config editor and a future native host can all share it.
 
+use std::sync::OnceLock;
+
 use regex::Regex;
+use serde::Deserialize;
 use url::Url;
 
 use crate::config::Config;
@@ -20,8 +23,8 @@ pub struct Decision {
 /// `sources` are the names of the app that opened the link and its ancestors.
 pub fn route(cfg: &Config, u: &Url, sources: &[String]) -> Decision {
     for (i, r) in cfg.rules.iter().enumerate() {
-        if matches_any(&r.url, |p| match_url(p, u))
-            && matches_any(&r.source, |p| match_source(p, sources))
+        if matches_any(&r.url, |p: &UrlPattern| match_url(p, u))
+            && matches_any(&r.source, |p: &String| match_source(p, sources))
         {
             return Decision {
                 rule: Some(i),
@@ -40,8 +43,69 @@ pub fn route(cfg: &Config, u: &Url, sources: &[String]) -> Decision {
 }
 
 /// True for an empty pattern list (no constraint).
-fn matches_any(patterns: &[String], matches: impl Fn(&str) -> bool) -> bool {
-    patterns.is_empty() || patterns.iter().any(|p| matches(p))
+fn matches_any<P>(patterns: &[P], matches: impl Fn(&P) -> bool) -> bool {
+    patterns.is_empty() || patterns.iter().any(matches)
+}
+
+/// A rule's URL pattern as written in the config (see [`match_url`]).
+///
+/// A `re:` pattern is compiled the first time it is needed and kept, so it
+/// is never compiled twice. Not at load: compiling costs ~0.2ms per pattern
+/// on musl, and a link that an early rule claims shouldn't pay for the
+/// regexes in later rules.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(from = "String")]
+pub struct UrlPattern {
+    raw: String,
+    /// The compiled `re:` pattern, or why it doesn't compile.
+    re: OnceLock<Result<Regex, String>>,
+}
+
+impl UrlPattern {
+    /// The pattern exactly as written.
+    pub fn as_str(&self) -> &str {
+        &self.raw
+    }
+
+    /// Why a `re:` pattern doesn't compile. Such a pattern never matches.
+    pub fn error(&self) -> Option<&str> {
+        self.regex()?.as_ref().err().map(String::as_str)
+    }
+
+    /// `None` unless this is a `re:` pattern.
+    fn regex(&self) -> Option<&Result<Regex, String>> {
+        let src = self.raw.strip_prefix("re:")?;
+        Some(self.re.get_or_init(|| {
+            Regex::new(src).map_err(|e| {
+                // A syntax error spans several lines and ends with the cause.
+                let msg = e.to_string();
+                let last = msg.lines().last().unwrap_or_default();
+                last.strip_prefix("error: ").unwrap_or(last).to_string()
+            })
+        }))
+    }
+}
+
+impl From<String> for UrlPattern {
+    fn from(raw: String) -> Self {
+        Self {
+            raw,
+            re: OnceLock::new(),
+        }
+    }
+}
+
+impl From<&str> for UrlPattern {
+    fn from(raw: &str) -> Self {
+        raw.to_string().into()
+    }
+}
+
+/// Two patterns are equal when they are written the same.
+impl PartialEq for UrlPattern {
+    fn eq(&self, other: &Self) -> bool {
+        self.raw == other.raw
+    }
 }
 
 /// Matches a pattern against a parsed URL.
@@ -56,10 +120,11 @@ fn matches_any(patterns: &[String], matches: impl Fn(&str) -> bool) -> bool {
 ///
 /// A leading scheme ("https://") in a pattern is ignored. Host matching is
 /// case-insensitive and ignores the port.
-pub fn match_url(pattern: &str, u: &Url) -> bool {
-    if let Some(re) = pattern.strip_prefix("re:") {
-        return Regex::new(re).is_ok_and(|re| re.is_match(u.as_str()));
+pub fn match_url(pattern: &UrlPattern, u: &Url) -> bool {
+    if let Some(re) = pattern.regex() {
+        return re.as_ref().is_ok_and(|re| re.is_match(u.as_str()));
     }
+    let pattern = pattern.as_str();
     let pattern = pattern.split_once("://").map_or(pattern, |(_, rest)| rest);
     let (host_pat, path_pat) = match pattern.split_once('/') {
         Some((h, p)) => (h, Some(p)),
@@ -186,11 +251,30 @@ mod tests {
         ];
         for (pattern, u, want) in cases {
             assert_eq!(
-                match_url(pattern, &url(u)),
+                match_url(&pattern.into(), &url(u)),
                 want,
                 "match_url({pattern:?}, {u:?})"
             );
         }
+    }
+
+    #[test]
+    fn url_pattern_compiles_regex_lazily() {
+        let p = UrlPattern::from(r"re:^https://x\.com/");
+        assert_eq!(p.as_str(), r"re:^https://x\.com/");
+        assert!(p.re.get().is_none(), "not compiled before first use");
+        assert!(match_url(&p, &url("https://x.com/a")));
+        assert!(matches!(p.re.get(), Some(Ok(_))));
+        assert_eq!(p.error(), None);
+
+        let plain = UrlPattern::from("x.com");
+        assert!(match_url(&plain, &url("https://x.com/")));
+        assert_eq!(plain.error(), None);
+        assert!(plain.re.get().is_none(), "plain patterns never compile");
+
+        let bad = UrlPattern::from("re:[invalid");
+        assert_eq!(bad.error(), Some("unclosed character class"));
+        assert!(!match_url(&bad, &url("https://x.com/")));
     }
 
     #[test]
@@ -234,7 +318,7 @@ mod tests {
     fn route_table() {
         let rule = |name: &str, url: &[&str], source: &[&str], browser: &str, profile: &str| Rule {
             name: name.into(),
-            url: url.iter().map(|s| s.to_string()).collect(),
+            url: url.iter().map(|&s| s.into()).collect(),
             source: source.iter().map(|s| s.to_string()).collect(),
             browser: browser.into(),
             profile: profile.into(),

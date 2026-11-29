@@ -45,6 +45,9 @@ flowchart TD
 A rule's empty `url` or `source` list doesn't constrain it, so a rule with only `url` patterns matches links from any
 app. Routing lives in `atc_core::route` and is pure: the config, the URL and the sources go in, a decision comes out.
 
+A `re:` pattern is compiled the first time a link reaches it. One that isn't a valid regular expression never matches,
+so the link moves on to the next rule rather than failing, and `atc check` reports it as an error.
+
 ## From decision to browser
 
 A decision can still fail on this machine: the profile may not exist here, or the browser may not be installed. atc

@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::route::UrlPattern;
 use crate::{Error, Result};
 
 /// A browser and a profile in it. `profile` is the name shown in the
@@ -47,7 +48,7 @@ pub struct Browser {
 #[serde(default)]
 pub struct Rule {
     pub name: String,
-    pub url: Vec<String>,
+    pub url: Vec<UrlPattern>,
     pub source: Vec<String>,
     /// Defaults to `default.browser`.
     pub browser: String,
@@ -219,6 +220,15 @@ impl Config {
             if r.browser.is_empty() && r.profile.is_empty() {
                 problems.push(format!("{}: needs a profile or browser", r.label(i)));
             }
+            for p in &r.url {
+                if let Some(e) = p.error() {
+                    problems.push(format!(
+                        "{}: invalid regex in \"{}\" (it never matches): {e}",
+                        r.label(i),
+                        p.as_str()
+                    ));
+                }
+            }
         }
         problems
     }
@@ -309,6 +319,32 @@ priority = 1
         assert!(warnings[0].contains("priority"), "{warnings:?}");
         assert_eq!(cfg.validate().len(), 1, "{:?}", cfg.validate());
         assert_eq!(cfg.files.len(), 2);
+    }
+
+    #[test]
+    fn invalid_regex_is_a_problem() {
+        let dir = tempfile::tempdir().unwrap();
+        let main = write(
+            dir.path(),
+            "config.toml",
+            r#"
+[default]
+profile = "Personal"
+
+[[rules]]
+name = "broken"
+url = ["re:[invalid", "example.com"]
+profile = "Work"
+"#,
+        );
+        let (cfg, _) = load_from(&main).unwrap();
+        assert_eq!(cfg.rules[0].url[1].as_str(), "example.com");
+        assert_eq!(
+            cfg.validate(),
+            [
+                r#"broken: invalid regex in "re:[invalid" (it never matches): unclosed character class"#
+            ]
+        );
     }
 
     #[test]
