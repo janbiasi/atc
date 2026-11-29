@@ -101,9 +101,29 @@ fn match_source(pat: &str, sources: &[String]) -> bool {
 }
 
 /// Matches `s` against a pattern where `*` means "any characters".
+///
+/// No regex: building one per match dominated routing time (~0.3ms each on
+/// musl). The first and last parts anchor the ends; the parts between are
+/// found left to right in what remains, and the leftmost hit is always safe
+/// to take.
 fn glob(pat: &str, s: &str) -> bool {
-    let body: Vec<String> = pat.split('*').map(regex::escape).collect();
-    Regex::new(&format!("^{}$", body.join(".*"))).is_ok_and(|re| re.is_match(s))
+    let mut parts = pat.split('*');
+    let first = parts.next().unwrap_or("");
+    let Some(last) = parts.next_back() else {
+        return s == pat;
+    };
+    // Stripping the suffix from what follows the prefix keeps the two from
+    // sharing characters.
+    let Some(mut rest) = s.strip_prefix(first).and_then(|r| r.strip_suffix(last)) else {
+        return false;
+    };
+    for part in parts {
+        match rest.split_once(part) {
+            Some((_, after)) => rest = after,
+            None => return false,
+        }
+    }
+    true
 }
 
 #[cfg(test)]
@@ -170,6 +190,43 @@ mod tests {
                 want,
                 "match_url({pattern:?}, {u:?})"
             );
+        }
+    }
+
+    #[test]
+    fn glob_table() {
+        let cases = [
+            ("", "", true),
+            ("", "a", false),
+            ("*", "", true),
+            ("*", "anything/at.all", true),
+            ("**", "x", true),
+            ("abc", "abc", true),
+            ("abc", "abcd", false),
+            ("abc*", "abcd", true),
+            ("abc*", "ab", false),
+            ("*.example.com", "a.b.example.com", true),
+            ("*.example.com", "example.com", false),
+            ("a*b*c", "abc", true),
+            ("a*b*c", "axxbyyc", true),
+            ("a*b*c", "acb", false),
+            ("a**b", "ab", true),
+            // Prefix and suffix may not share characters.
+            ("ab*ba", "aba", false),
+            ("ab*ba", "abba", true),
+            ("a*a*a", "aa", false),
+            ("a*a*a", "aaa", true),
+            // A later part must not be matched inside the suffix.
+            ("a*bc*c", "abc", false),
+            ("a*bc*c", "abcc", true),
+            ("/team/*/wiki", "/team/x/y/wiki", true),
+            ("/team/*/wiki", "/team/wiki", false),
+            // Regex metacharacters are literal.
+            ("a.c", "abc", false),
+            ("(x)+", "(x)+", true),
+        ];
+        for (pat, s, want) in cases {
+            assert_eq!(glob(pat, s), want, "glob({pat:?}, {s:?})");
         }
     }
 
