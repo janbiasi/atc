@@ -120,7 +120,8 @@ bench-compare:
 
 # Maintainers only (see CONTRIBUTING.md). Prepares release NEXT=X.Y.Z on a
 # clean main: sets the version in Cargo.toml, Cargo.lock and the extension's
-# manifest, writes CHANGELOG.md, then commits and tags. Pushing is up to you.
+# manifest, writes CHANGELOG.md, then commits and tags, both signed with your
+# git signing key. Pushing is up to you.
 # Plain X.Y.Z only: Chrome refuses a manifest version like 1.0.0-rc.1.
 release:
 	@echo "$(NEXT)" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$' || { echo "usage: make release NEXT=X.Y.Z"; exit 1; }
@@ -134,8 +135,8 @@ release:
 	cargo update --workspace --offline
 	git cliff --tag v$(NEXT) --output CHANGELOG.md
 	git add Cargo.toml Cargo.lock extension/manifest.json CHANGELOG.md
-	git commit -m "chore: release v$(NEXT)"
-	git tag -a v$(NEXT) -m "atc v$(NEXT)"
+	git commit -S -m "chore: release v$(NEXT)"
+	git tag -s v$(NEXT) -m "atc v$(NEXT)"
 	@echo "Check the commit and CHANGELOG.md, then: git push --atomic origin main v$(NEXT)"
 
 # What CI attaches to a release, for this machine:

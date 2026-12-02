@@ -136,7 +136,8 @@ Releases are cut by the maintainer, not by contributors. Write commit messages a
 
 1. On a clean, up-to-date `main`, run `make release NEXT=0.2.0`. It runs `make lint test e2e`, sets the version in
    `Cargo.toml`, `Cargo.lock` and `extension/manifest.json` (the CLI and the extension share one version), writes
-   `CHANGELOG.md` with [git-cliff](https://git-cliff.org) (configured in `cliff.toml`), commits and tags `v0.2.0`.
+   `CHANGELOG.md` with [git-cliff](https://git-cliff.org) (configured in `cliff.toml`), commits and tags `v0.2.0`,
+   both signed with your git signing key.
    `NEXT` is the version to release, plain `X.Y.Z`; it isn't the Makefile's `VERSION`, which is the tag a release build
    is for.
 2. Check the commit and `CHANGELOG.md`. To back out: `git tag -d v0.2.0 && git reset --hard HEAD~1`.
