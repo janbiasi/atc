@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "atc"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "atc-core",
  "atc-tui",
@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "atc-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libc",
  "regex",
@@ -53,7 +53,7 @@ dependencies = [
 
 [[package]]
 name = "atc-tui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "atc-core",
  "ratatui",
