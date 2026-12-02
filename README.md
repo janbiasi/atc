@@ -10,12 +10,18 @@
   Opens links in the right browser profile, like Arc's Air Traffic Control, for Chromium-based browsers.
 </h4>
 
-<!-- Add the CI and release badges once the repo is public; private repos render them as broken images. -->
+<!-- Add a release badge after the first release; until then it reads "no releases found". -->
 <p align="center">
+  <a href="https://github.com/janbiasi/atc/actions/workflows/cicd.yml"><img src="https://github.com/janbiasi/atc/actions/workflows/cicd.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-6d4dff" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-ffad1f" alt="Platform: Linux | macOS">
   <img src="https://img.shields.io/badge/browsers-Chromium--based-ff3d9e" alt="Browsers: Chromium-based">
 </p>
+
+> [!IMPORTANT]
+> atc is a personal project. I build it for my own setup and share the code as is, with no support, roadmap or release
+> schedule. For now I don't take issues or pull requests from others; that may change later. You're welcome to fork it
+> under the [Apache-2.0 license](LICENSE). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 Works with Brave, Brave Origin, Chrome, Chromium, Vivaldi and Edge. atc registers itself as the default browser. When an
 app opens a link, atc matches it against your rules and starts the real browser with `--profile-directory=<profile>`. A
@@ -166,4 +172,6 @@ you click it or paste it into the address bar. `extension/README.md` covers tryi
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, tests, code layout and releasing.
+atc doesn't take issues or pull requests from others for now (see the note at the top).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, tests, code layout and releasing, for example if you
+work on a fork.

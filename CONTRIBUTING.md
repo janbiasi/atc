@@ -1,5 +1,10 @@
 # Contributing to atc
 
+> [!NOTE]
+> atc is a personal project and doesn't take issues or pull requests from others for now. This guide is for the
+> maintainer, coding agents and anyone working on a fork. Report security problems as described in
+> [SECURITY.md](SECURITY.md).
+
 Before changing code, read:
 
 - [CONTEXT.md](CONTEXT.md) for the vocabulary (rule, source, target, profile vs. profile folder, fallback, overlay,
