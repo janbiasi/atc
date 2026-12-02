@@ -25,6 +25,7 @@ fn usage() -> String {
 usage:
   atc open [--source APP]... URL...   route and open links (what the system calls)
   atc test [--source APP]... URL...   show where links would go, open nothing
+  atc tui [--source APP]... [URL]     try rules, follow the log, check this machine
   atc check                           validate the config against this machine
   atc profiles                        list installed browsers and their profiles
   atc init                            print a starter config for this machine
@@ -42,7 +43,7 @@ log:    {}
 ",
         config::path().display(),
         config::local_path().display(),
-        log_path().display()
+        config::log_path().display()
     )
 }
 
@@ -68,6 +69,7 @@ fn main() -> ExitCode {
         "native-host" => cmd_native_host_group(rest),
         _ if native::is_caller_origin(cmd) => cmd_native_host(),
         "pair" => cmd_pair(rest),
+        "tui" => cmd_tui(rest),
         "version" | "--version" => {
             println!("atc {VERSION}");
             Ok(())
@@ -77,7 +79,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         // `atc URL` works too, so atc can be used as $BROWSER.
-        _ if looks_like_url(cmd) => cmd_open(&args, false),
+        _ if opener::looks_like_url(cmd) => cmd_open(&args, false),
         _ => {
             eprint!("atc: unknown command \"{cmd}\"\n\n{}", usage());
             return ExitCode::from(2);
@@ -185,7 +187,7 @@ fn cmd_open(args: &[String], dry_run: bool) -> Result<()> {
 
     let mut failed = false;
     for raw in &flags.positional {
-        let (link, u) = match parse_arg(raw) {
+        let (link, u) = match opener::parse_link(raw) {
             Ok(v) => v,
             Err(e) => {
                 logln(&format!("skip an argument: {e}"));
@@ -212,6 +214,7 @@ fn cmd_open(args: &[String], dry_run: bool) -> Result<()> {
 fn print_decision(cfg: &Config, link: &str, u: &Url, sources: &[String], d: &route::Decision) {
     println!("url:      {u}");
     println!("sources:  {}", sources.join(" < "));
+    print_checks(cfg, u, sources);
     println!("rule:     {}", d.rule_label);
     let target = |browser: &str| Attempt {
         why: String::new(),
@@ -226,41 +229,31 @@ fn print_decision(cfg: &Config, link: &str, u: &Url, sources: &[String], d: &rou
         Ok((exe, args)) => {
             let name = opener::spec(cfg, &d.browser).map_or(d.browser.clone(), |s| s.name);
             println!("target:   {}", target(&name));
-            println!("command:  {} {}\n", exe.display(), quote_args(&args));
+            println!("command:  {}\n", opener::command_line(&exe, &args));
         }
     }
 }
 
-fn quote_args(args: &[String]) -> String {
-    args.iter()
-        .map(|a| {
-            if a.contains([' ', '\t', '"', '\'']) {
-                format!("{a:?}")
-            } else {
-                a.clone()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn looks_like_url(s: &str) -> bool {
-    s.contains("://") || s.starts_with("about:")
-}
-
-/// Accepts URLs and local file paths (passed for text/html files). Returns
-/// the string to hand to the browser (the URL exactly as received, or a
-/// file:// URL for a path) and its parsed form.
-fn parse_arg(raw: &str) -> Result<(String, Url)> {
-    if !looks_like_url(raw)
-        && let Ok(abs) = std::path::absolute(raw)
-        && abs.exists()
-    {
-        let u = Url::from_file_path(&abs).map_err(|()| Error::new("not a URL or existing file"))?;
-        return Ok((u.to_string(), u));
+/// The rules checked before the winner, each with why it was skipped, and
+/// the winner with what matched. Written in one go: a config with hundreds
+/// of rules would otherwise pay for a write per rule.
+fn print_checks(cfg: &Config, u: &Url, sources: &[String]) {
+    let mut lines = Vec::new();
+    for (i, c) in route::explain(cfg, u, sources).enumerate() {
+        let Some(r) = cfg.rules.get(i) else { break };
+        let verdict = if c.matched() { "match" } else { "skip " };
+        lines.push((verdict, r.label(i), c.reason(r)));
+        if c.matched() {
+            break;
+        }
     }
-    let u = Url::parse(raw).map_err(|_| Error::new("not a URL or existing file"))?;
-    Ok((raw.to_string(), u))
+    let width = lines.iter().map(|(_, l, _)| l.len()).max().unwrap_or(0);
+    let mut out = String::new();
+    for (n, (verdict, label, reason)) in lines.iter().enumerate() {
+        let head = if n == 0 { "rules:" } else { "" };
+        out.push_str(&format!("{head:<10}{verdict} {label:<width$}  {reason}\n"));
+    }
+    print!("{out}");
 }
 
 // ---- check ----
@@ -278,27 +271,11 @@ fn cmd_check() -> Result<()> {
     }
     let problems = cfg.validate();
     let mut machine = Vec::new();
-    let mut check = |label: &str, b: &str, p: &str| {
-        let ok = opener::spec(&cfg, b).and_then(|spec| {
-            spec.executable()?;
-            spec.resolve_profile(p)?;
-            Ok(spec)
-        });
-        match ok {
-            Ok(spec) => println!(
-                "ok   {label:<24} -> {}",
-                Attempt {
-                    why: String::new(),
-                    browser: spec.name,
-                    profile: p.into()
-                }
-            ),
+    for (label, result) in opener::check_targets(&cfg) {
+        match result {
+            Ok(target) => println!("ok   {label:<24} -> {target}"),
             Err(e) => machine.push(format!("{label}: {e}")),
         }
-    };
-    check("default", &cfg.default.browser, &cfg.default.profile);
-    for (i, r) in cfg.rules.iter().enumerate() {
-        check(&r.label(i), &r.browser, &r.profile);
     }
     for w in warnings {
         println!("warn {w}");
@@ -319,31 +296,25 @@ fn cmd_check() -> Result<()> {
 
 fn cmd_profiles() -> Result<()> {
     let cfg = config::load().map(|(c, _)| c).unwrap_or_default();
-    let mut names = browser::known_names();
-    for n in cfg.browsers.keys() {
-        if !names.contains(n) {
-            names.push(n.clone());
-        }
-    }
-    for n in names {
-        let spec = match browser::lookup(&n, &cfg.browsers) {
-            Ok(s) => s,
-            Err(e) => {
-                println!("{n}: {e}");
-                continue;
-            }
-        };
-        let Ok(exe) = spec.executable() else {
-            continue; // not installed
-        };
-        println!("{n} ({})", exe.display());
-        match spec.profiles() {
-            Ok(profiles) => {
-                for p in profiles {
-                    println!("  {:<12} {}", p.dir, p.name);
+    for (n, found) in browser::survey(&cfg.browsers) {
+        match found {
+            browser::Found::Invalid(e) => println!("{n}: {e}"),
+            browser::Found::NotInstalled => {}
+            browser::Found::Installed {
+                spec,
+                exe,
+                profiles,
+            } => {
+                println!("{n} ({})", exe.display());
+                match profiles {
+                    Ok(profiles) => {
+                        for p in profiles {
+                            println!("  {:<12} {}", p.dir, p.name);
+                        }
+                    }
+                    Err(_) => println!("  no profiles found in {}", spec.user_data_dir.display()),
                 }
             }
-            Err(_) => println!("  no profiles found in {}", spec.user_data_dir.display()),
         }
     }
     Ok(())
@@ -491,12 +462,29 @@ fn cmd_pair(args: &[String]) -> Result<()> {
         let (exe, args) = opener::command(&cfg, &browser_name, &profile.dir, &url)?;
         println!("{browser_name}/{} ({})", profile.name, profile.dir);
         if flags.dry_run {
-            println!("  {} {}", exe.display(), quote_args(&args));
+            println!("  {}", opener::command_line(&exe, &args));
         } else {
             browser::launch(&exe, &args)?;
         }
     }
     Ok(())
+}
+
+// ---- tui ----
+
+fn cmd_tui(args: &[String]) -> Result<()> {
+    let flags = parse_flags(args, &["--source"])?;
+    let mut urls = flags.positional.into_iter();
+    let url = urls.next();
+    if let Some(extra) = urls.next() {
+        return Err(Error::new(format!(
+            "atc tui takes one URL, got another: \"{extra}\""
+        )));
+    }
+    atc_tui::run(atc_tui::Options {
+        url,
+        sources: flags.sources,
+    })
 }
 
 /// Serves the extension over stdin/stdout. stdout carries only protocol
@@ -525,15 +513,11 @@ fn cmd_native_host() -> Result<()> {
 
 // ---- logging ----
 
-fn log_path() -> PathBuf {
-    config::state_dir().join("atc.log")
-}
-
 /// Writes to stderr and appends to the log file (rotated at 1 MiB). Best
 /// effort: a failed write must not stop a link from opening.
 fn logln(line: &str) {
     eprintln!("{line}");
-    let _ = append_log(&log_path(), line);
+    let _ = append_log(&config::log_path(), line);
 }
 
 fn append_log(p: &Path, line: &str) -> std::io::Result<()> {
@@ -608,24 +592,22 @@ mod tests {
     }
 
     #[test]
-    fn parse_arg_keeps_the_url_as_received() {
-        let (link, u) = parse_arg("https://Example.com").unwrap();
-        assert_eq!(
-            link, "https://Example.com",
-            "the browser gets the original string"
-        );
-        assert_eq!(u.host_str(), Some("example.com"));
-        assert!(parse_arg("definitely-not-a-file-or-url").is_err());
-    }
-
-    #[test]
-    fn parse_arg_turns_paths_into_file_urls() {
+    fn append_log_creates_a_private_log() {
         let dir = tempfile::tempdir().unwrap();
-        let page = dir.path().join("page.html");
-        fs::write(&page, "<html></html>").unwrap();
-        let (link, u) = parse_arg(page.to_str().unwrap()).unwrap();
-        assert_eq!(u.scheme(), "file");
-        assert!(link.starts_with("file:///"), "{link}");
+        let p = dir.path().join("state/atc.log");
+        append_log(&p, "https://example.com -> brave/Work (jira)").unwrap();
+        append_log(&p, "second").unwrap();
+        let text = fs::read_to_string(&p).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text}");
+        assert!(lines[0].ends_with(" https://example.com -> brave/Work (jira)"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode(&p), 0o600);
+            assert_eq!(mode(p.parent().unwrap()), 0o700);
+        }
     }
 
     #[test]

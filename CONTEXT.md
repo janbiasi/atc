@@ -79,6 +79,11 @@ The planned desktop app for viewing and changing rules, profiles and the default
 config or the overlay they came from.
 _Avoid_: GUI, settings app, manager, control panel
 
+**TUI**:
+The read-only terminal UI (`atc tui`) for trying links against the rules, following the log and checking this machine.
+It never changes the config, so it is not the config editor.
+_Avoid_: dashboard, console
+
 **Shim**:
 The small macOS app that receives links as Apple Events and hands them, with their source, to atc.
 _Avoid_: wrapper, launcher

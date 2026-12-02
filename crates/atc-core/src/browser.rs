@@ -38,6 +38,53 @@ pub fn known_names() -> Vec<String> {
     known().into_iter().map(|s| s.name).collect()
 }
 
+/// The built-in browser names, then the ones only the config defines.
+pub fn all_names(overrides: &BTreeMap<String, config::Browser>) -> Vec<String> {
+    let mut names = known_names();
+    for n in overrides.keys() {
+        if !names.contains(n) {
+            names.push(n.clone());
+        }
+    }
+    names
+}
+
+/// What this machine has of a browser atc knows about.
+#[derive(Debug)]
+pub enum Found {
+    /// Its command exists. `profiles` fails when the browser has no
+    /// readable `Local State`, e.g. because it never ran.
+    Installed {
+        spec: Spec,
+        exe: PathBuf,
+        profiles: Result<Vec<Profile>>,
+    },
+    NotInstalled,
+    /// The config defines it badly.
+    Invalid(Error),
+}
+
+/// Every browser from [`all_names`] and what this machine has of it.
+pub fn survey(overrides: &BTreeMap<String, config::Browser>) -> Vec<(String, Found)> {
+    all_names(overrides)
+        .into_iter()
+        .map(|n| {
+            let found = match lookup(&n, overrides) {
+                Err(e) => Found::Invalid(e),
+                Ok(spec) => match spec.executable() {
+                    Err(_) => Found::NotInstalled,
+                    Ok(exe) => Found::Installed {
+                        profiles: spec.profiles(),
+                        spec,
+                        exe,
+                    },
+                },
+            };
+            (n, found)
+        })
+        .collect()
+}
+
 /// Merges the built-in browser called `name` with overrides from the config.
 /// Browsers that exist only in the config need at least a command.
 pub fn lookup(name: &str, overrides: &BTreeMap<String, config::Browser>) -> Result<Spec> {

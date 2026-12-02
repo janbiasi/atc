@@ -93,7 +93,11 @@ atc init > ~/.config/atc/config.toml   # starter config for this machine
 atc check                    # validate rules against this machine
 atc test https://foo.atlassian.net/x   # which rule matches, what would run
 atc test --source slack https://example.com
+atc tui                      # try rules as you type, follow the log
 ```
+
+`atc test` lists the rules it checked before the one that matched, each with why it was skipped, so you can see why a
+link didn't land where you expected.
 
 See [examples/config.toml](examples/config.toml). URL patterns:
 
@@ -108,6 +112,29 @@ See [examples/config.toml](examples/config.toml). URL patterns:
 `source` patterns (globs, case-insensitive) match the app that opened the link. On Linux atc walks up its parent
 processes, so any ancestor counts; `atc test URL` prints the chain. Links from Flatpak apps come through the desktop
 portal, so the source app can't be seen.
+
+### Trying rules in the terminal
+
+`atc tui` opens a terminal UI with three views:
+
+1. **Test**: type or paste a link and the app that opened it, and see where it would go as you type: every rule with
+   ✓/✗ for its URL and source patterns, the winner, the exact command, and the fallbacks behind it. Select a rule to
+   see which of its patterns match. Edit the config in another window and the TUI reloads it.
+2. **Log**: follows `atc.log` as links arrive.
+3. **Machine**: what `atc check` sees: config errors, whether each target exists here, the installed browsers and their
+   profiles, and which browsers have the extension's host registered.
+
+Keys work like vim (arrows too): `h`/`l` switch views, `j`/`k` move, `i` edits the link, `s` the source, Esc leaves
+the field, `q` quits. `e` opens the config in `$VISUAL` or `$EDITOR` (`E` the overlay) and reloads it when the editor
+exits.
+
+It is read-only: it opens no links, never writes the config itself, and keeps typed links in memory. `atc tui URL` and
+`--source APP` fill in the Test view. Unlike
+`atc test`, an empty source field means no app opened the link, not the TUI's own parent processes. The TUI has not run
+on macOS yet.
+
+It picks a dark or light palette from your terminal's background. To change its colors, or use your terminal's own,
+see [docs/theming.md](docs/theming.md). `NO_COLOR` turns colors off.
 
 ## Never losing a link
 

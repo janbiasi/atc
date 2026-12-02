@@ -118,6 +118,75 @@ pub fn open(
     Err(Error::new(errors.join("\n")))
 }
 
+/// Each target in the config, the default first, and whether it can be
+/// launched on this machine: the target with its browser's resolved name,
+/// or why links for it would fall back. The label is "default" or the
+/// rule's label.
+pub fn check_targets(cfg: &Config) -> Vec<(String, Result<Attempt>)> {
+    let check = |label: String, browser: &str, profile: &str| {
+        let result = spec(cfg, browser).and_then(|spec| {
+            spec.executable()?;
+            spec.resolve_profile(profile)?;
+            Ok(Attempt {
+                why: label.clone(),
+                browser: spec.name,
+                profile: profile.into(),
+            })
+        });
+        (label, result)
+    };
+    let mut out = vec![check(
+        "default".into(),
+        &cfg.default.browser,
+        &cfg.default.profile,
+    )];
+    for (i, r) in cfg.rules.iter().enumerate() {
+        out.push(check(r.label(i), &r.browser, &r.profile));
+    }
+    out
+}
+
+/// A command line for showing, with arguments that hold spaces or quotes
+/// quoted.
+pub fn command_line(exe: &Path, args: &[String]) -> String {
+    let mut out = exe.display().to_string();
+    for a in args {
+        out.push(' ');
+        out.push_str(&quote_arg(a));
+    }
+    out
+}
+
+/// One argument as [`command_line`] shows it.
+pub fn quote_arg(a: &str) -> String {
+    if a.contains([' ', '\t', '"', '\'']) {
+        format!("{a:?}")
+    } else {
+        a.to_string()
+    }
+}
+
+/// True for an argument that is meant as a URL rather than a file path.
+pub fn looks_like_url(s: &str) -> bool {
+    s.contains("://") || s.starts_with("about:")
+}
+
+/// Reads a link the way the system passes it: a URL, or the path of a
+/// local file (for HTML files). Returns the string to hand to the browser
+/// (the URL exactly as received, or a file:// URL for a path) and its
+/// parsed form.
+pub fn parse_link(raw: &str) -> Result<(String, Url)> {
+    if !looks_like_url(raw)
+        && let Ok(abs) = std::path::absolute(raw)
+        && abs.exists()
+    {
+        let u = Url::from_file_path(&abs).map_err(|()| Error::new("not a URL or existing file"))?;
+        return Ok((u.to_string(), u));
+    }
+    let u = Url::parse(raw).map_err(|_| Error::new("not a URL or existing file"))?;
+    Ok((raw.to_string(), u))
+}
+
 /// Keeps only scheme and host, for logs: paths and queries of external
 /// links often carry login or reset tokens.
 pub fn redact(u: &Url) -> String {
@@ -231,6 +300,52 @@ mod tests {
         // Work, Personal, browser only; the detected browser may not exist here.
         assert!(result.is_err());
         assert!(*calls.borrow() >= 3, "calls = {}", calls.borrow());
+    }
+
+    #[test]
+    fn check_targets_resolves_each_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = fake(dir.path());
+        cfg.rules = vec![
+            crate::config::Rule {
+                name: "work".into(),
+                browser: "fake".into(),
+                profile: "Work".into(),
+                ..Default::default()
+            },
+            crate::config::Rule {
+                browser: "fake".into(),
+                profile: "Does Not Exist".into(),
+                ..Default::default()
+            },
+        ];
+        let got = check_targets(&cfg);
+        let labels: Vec<&str> = got.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(labels, ["default", "work", "rule #2"]);
+        assert_eq!(got[1].1.as_ref().unwrap().to_string(), "fake/Work");
+        let err = got[2].1.as_ref().unwrap_err().to_string();
+        assert!(err.contains("Does Not Exist"), "{err}");
+    }
+
+    #[test]
+    fn parse_link_keeps_the_url_as_received() {
+        let (link, u) = parse_link("https://Example.com").unwrap();
+        assert_eq!(
+            link, "https://Example.com",
+            "the browser gets the original string"
+        );
+        assert_eq!(u.host_str(), Some("example.com"));
+        assert!(parse_link("definitely-not-a-file-or-url").is_err());
+    }
+
+    #[test]
+    fn parse_link_turns_paths_into_file_urls() {
+        let dir = tempfile::tempdir().unwrap();
+        let page = dir.path().join("page.html");
+        std::fs::write(&page, "<html></html>").unwrap();
+        let (link, u) = parse_link(page.to_str().unwrap()).unwrap();
+        assert_eq!(u.scheme(), "file");
+        assert!(link.starts_with("file:///"), "{link}");
     }
 
     #[test]

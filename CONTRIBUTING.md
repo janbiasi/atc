@@ -70,6 +70,7 @@ atc's real job is changing your default browser and opening tabs in your running
 it for real.
 
 - `./bin/atc test URL` shows which rule matches and the exact command it would run, without opening anything.
+- `./bin/atc tui` does the same as you type, and also follows the log and shows `atc check`. It never opens a link.
   `--source slack` simulates the app that opened the link.
 - `ATC_CONFIG=examples/config.toml ./bin/atc check` validates a config against the browsers and profiles on your
   machine.
@@ -99,8 +100,12 @@ config. Each script exits non-zero if any check fails.
 A Cargo workspace:
 
 - `crates/atc`: the router binary. Argument parsing and output only.
+- `crates/atc-tui`: `atc tui`, the read-only terminal UI (ratatui). `app` holds the state and handles keys, `ui` draws
+  it, so the tests drive keys and render into ratatui's `TestBackend` without a terminal. `theme` holds the palettes
+  and reads `theme.toml` (ADR 0010).
 - `crates/atc-core`: everything else, shared with the planned config editor:
-    - `route`: the pure decision function `route(config, url, sources)`. No I/O.
+    - `route`: the pure decision function `route(config, url, sources)`, and `explain`, which shows how each rule fared
+      for `atc test` and the TUI. No I/O.
     - `opener`: turns a decision into a running browser, with the fallback chain.
     - `browser`: built-in browsers per OS, profile lookup from `Local State`, launching.
     - `config`: loading the config and the overlay; config and state paths.

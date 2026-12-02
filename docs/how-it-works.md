@@ -15,7 +15,8 @@ defined in [CONTEXT.md](../CONTEXT.md).
 
 The system hands the link to atc as its default browser: `xdg-open` on Linux, the `atc.app` shim on macOS. atc works out
 where the link came from, loads the config and picks a target. Nothing here touches the browser yet, which is why
-`atc test` can stop at the end and print the decision.
+`atc test` can stop at the end and print the decision, with each rule it checked and why it was skipped. `atc tui`
+shows the same as you type.
 
 ```mermaid
 flowchart TD
@@ -38,7 +39,7 @@ flowchart TD
     match -- no rule matches --> deftarget[Target: the default target]
     ruletarget --> decision([Decision])
     deftarget --> decision
-    decision -- atc test --> print[Print the rule, target and command]
+    decision -- atc test --> print["Print the rules checked up to the winner,<br/>the rule, target and command"]
     decision -- atc open --> launch[[From decision to browser]]
 ```
 

@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 atc-core = { path = "../atc-core" }
+atc-tui = { path = "../atc-tui" }
 url = "2.5.9"
 
 [lints]

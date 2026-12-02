@@ -7,7 +7,7 @@ use regex::Regex;
 use serde::Deserialize;
 use url::Url;
 
-use crate::config::Config;
+use crate::config::{Config, Rule};
 
 /// Where a URL should open. `rule` is `None` when no rule matched and the
 /// default target was used.
@@ -45,6 +45,94 @@ pub fn route(cfg: &Config, u: &Url, sources: &[String]) -> Decision {
 /// True for an empty pattern list (no constraint).
 fn matches_any<P>(patterns: &[P], matches: impl Fn(&P) -> bool) -> bool {
     patterns.is_empty() || patterns.iter().any(matches)
+}
+
+/// How one of a rule's pattern lists fared against a link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Check {
+    /// The list is empty, so it doesn't constrain.
+    Any,
+    /// The pattern at this index is the first that matched.
+    Hit(usize),
+    /// No pattern matched.
+    Miss,
+}
+
+impl Check {
+    pub fn passed(self) -> bool {
+        self != Check::Miss
+    }
+}
+
+/// How one rule fared against a link: its URL patterns and its source
+/// patterns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuleCheck {
+    pub url: Check,
+    pub source: Check,
+}
+
+impl RuleCheck {
+    /// True when the rule matches the link (both lists passed).
+    pub fn matched(self) -> bool {
+        self.url.passed() && self.source.passed()
+    }
+
+    /// One line on why `rule` (the rule this check is for) matched or not,
+    /// e.g. `no url pattern matches` or `url "github.com", source "slack"`.
+    pub fn reason(self, rule: &Rule) -> String {
+        match (self.url, self.source) {
+            (Check::Miss, Check::Miss) => "no url and no source pattern matches".into(),
+            (Check::Miss, _) => "no url pattern matches".into(),
+            (_, Check::Miss) => "no source pattern matches".into(),
+            (url, source) => {
+                let mut parts = Vec::new();
+                if let Check::Hit(i) = url
+                    && let Some(p) = rule.url.get(i)
+                {
+                    parts.push(format!("url \"{}\"", p.as_str()));
+                }
+                if let Check::Hit(i) = source
+                    && let Some(p) = rule.source.get(i)
+                {
+                    parts.push(format!("source \"{p}\""));
+                }
+                if parts.is_empty() {
+                    "matches every link".into()
+                } else {
+                    parts.join(", ")
+                }
+            }
+        }
+    }
+}
+
+/// Checks each rule in config order against a link, to show why [`route`]
+/// picks the rule it does: the first rule whose check matched. Unlike
+/// `route`, it also checks the source patterns of a rule whose URL patterns
+/// missed.
+///
+/// The iterator is lazy. Stop at the first match unless every rule is
+/// needed: checking a rule compiles its `re:` patterns.
+pub fn explain<'a>(
+    cfg: &'a Config,
+    u: &'a Url,
+    sources: &'a [String],
+) -> impl Iterator<Item = RuleCheck> + 'a {
+    cfg.rules.iter().map(move |r| RuleCheck {
+        url: check(&r.url, |p| match_url(p, u)),
+        source: check(&r.source, |p| match_source(p, sources)),
+    })
+}
+
+fn check<P>(patterns: &[P], matches: impl Fn(&P) -> bool) -> Check {
+    if patterns.is_empty() {
+        return Check::Any;
+    }
+    patterns
+        .iter()
+        .position(matches)
+        .map_or(Check::Miss, Check::Hit)
 }
 
 /// A rule's URL pattern as written in the config (see [`match_url`]).
@@ -160,7 +248,7 @@ fn match_path(pat: &str, path: &str) -> bool {
 }
 
 /// Matches a case-insensitive glob against any source name.
-fn match_source(pat: &str, sources: &[String]) -> bool {
+pub fn match_source(pat: &str, sources: &[String]) -> bool {
     let pat = pat.to_lowercase();
     sources.iter().any(|s| glob(&pat, &s.to_lowercase()))
 }
@@ -360,6 +448,101 @@ mod tests {
                 (label, profile),
                 "route({u:?}, {sources:?})"
             );
+            assert_eq!(
+                explain(&cfg, &url(u), &sources).position(RuleCheck::matched),
+                d.rule,
+                "explain and route disagree on {u:?}, {sources:?}"
+            );
         }
+    }
+
+    #[test]
+    fn explain_table() {
+        use Check::{Any, Hit, Miss};
+        let rule = |url: &[&str], source: &[&str]| Rule {
+            url: url.iter().map(|&s| s.into()).collect(),
+            source: source.iter().map(|s| s.to_string()).collect(),
+            profile: "Work".into(),
+            ..Rule::default()
+        };
+        let cfg = Config {
+            rules: vec![
+                rule(&["example.org", "github.com"], &["slack"]),
+                rule(&["*.atlassian.net"], &[]),
+                rule(&[], &["teams*", "slack"]),
+            ],
+            ..Config::default()
+        };
+        /// The url and source check of each rule.
+        type Want = [(Check, Check); 3];
+        let cases: [(&str, &[&str], Want); 3] = [
+            (
+                "https://github.com/x",
+                &["Slack"],
+                [(Hit(1), Hit(0)), (Miss, Any), (Any, Hit(1))],
+            ),
+            (
+                "https://github.com/x",
+                &["kitty"],
+                [(Hit(1), Miss), (Miss, Any), (Any, Miss)],
+            ),
+            (
+                "https://acme.atlassian.net/",
+                &["slack"],
+                [(Miss, Hit(0)), (Hit(0), Any), (Any, Hit(1))],
+            ),
+        ];
+        for (u, sources, want) in cases {
+            let sources: Vec<String> = sources.iter().map(|s| s.to_string()).collect();
+            let got: Vec<(Check, Check)> = explain(&cfg, &url(u), &sources)
+                .map(|c| (c.url, c.source))
+                .collect();
+            assert_eq!(got, want, "explain({u:?}, {sources:?})");
+        }
+    }
+
+    #[test]
+    fn reason_table() {
+        use Check::{Any, Hit, Miss};
+        let r = Rule {
+            url: vec!["github.com".into()],
+            source: vec!["slack".into()],
+            ..Rule::default()
+        };
+        let cases = [
+            (Hit(0), Hit(0), r#"url "github.com", source "slack""#),
+            (Hit(0), Any, r#"url "github.com""#),
+            (Any, Any, "matches every link"),
+            (Miss, Hit(0), "no url pattern matches"),
+            (Hit(0), Miss, "no source pattern matches"),
+            (Miss, Miss, "no url and no source pattern matches"),
+        ];
+        for (url, source, want) in cases {
+            assert_eq!(RuleCheck { url, source }.reason(&r), want);
+        }
+    }
+
+    #[test]
+    fn explain_is_lazy() {
+        let cfg = Config {
+            rules: vec![
+                Rule {
+                    url: vec!["example.com".into()],
+                    ..Rule::default()
+                },
+                Rule {
+                    url: vec![r"re:^https://x\.com/".into()],
+                    ..Rule::default()
+                },
+            ],
+            ..Config::default()
+        };
+        let u = url("https://example.com/");
+        let first = explain(&cfg, &u, &[]).position(RuleCheck::matched);
+        assert_eq!(first, Some(0));
+        assert!(
+            cfg.rules[1].url[0].re.get().is_none(),
+            "a rule after the match was checked"
+        );
     }
 }

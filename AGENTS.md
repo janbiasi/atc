@@ -25,6 +25,8 @@ profile. See `README.md` for usage, `CONTRIBUTING.md` for the setup and commands
 - Use invented profile names in examples, tests and docs ("Work", "Personal"). Real profile names identify employers and
   clients.
 - The macOS shim (`packaging/macos/`) and the darwin browser paths have never run on a Mac. Say so when touching them.
+- `atc tui` (`crates/atc-tui`) is read-only: it never writes the config, the log or any other file, and typed links stay
+  in memory. `e` hands the terminal to the user's `$EDITOR`; the editor writes, not atc. Nothing may print to stdout or stderr while it runs. It has never run on a Mac.
 - The extension (`extension/`) is plain JavaScript with no build step, tried by hand in Brave Origin on Linux only. Keep
   `// @ts-check` and JSDoc types in every file; `make lint` runs `tsc` on them, and node and `node_modules` exist only
   for that. Its ID is pinned by the `key` in its manifest and must match `atc_core::native::EXTENSION_ID`.

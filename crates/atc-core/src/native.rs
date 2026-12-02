@@ -235,15 +235,7 @@ pub fn serve(
 
 /// The installed browsers (built-in and from the config) and their profiles.
 fn installed(cfg: &Config) -> Vec<BrowserInfo> {
-    let mut names = browser::known_names();
-    names.extend(
-        cfg.browsers
-            .keys()
-            .filter(|n| !names.contains(n))
-            .cloned()
-            .collect::<Vec<_>>(),
-    );
-    names
+    browser::all_names(&cfg.browsers)
         .iter()
         .filter_map(|n| browser::lookup(n, &cfg.browsers).ok())
         .filter(|s| s.executable().is_ok())
@@ -324,15 +316,7 @@ pub fn manifest(exe: &Path) -> String {
 /// `<user data dir>/NativeMessagingHosts/<host name>.json`. Browsers whose
 /// user data dir doesn't exist yet are skipped.
 pub fn manifest_paths(cfg: &Config) -> Vec<(String, PathBuf)> {
-    let mut names = browser::known_names();
-    names.extend(
-        cfg.browsers
-            .keys()
-            .filter(|n| !names.contains(n))
-            .cloned()
-            .collect::<Vec<_>>(),
-    );
-    names
+    browser::all_names(&cfg.browsers)
         .iter()
         .filter_map(|n| browser::lookup(n, &cfg.browsers).ok())
         .filter(|s| s.user_data_dir.is_dir())

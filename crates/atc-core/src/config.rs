@@ -113,6 +113,11 @@ pub fn state_dir() -> PathBuf {
     }
 }
 
+/// The router's log, in [`state_dir`]. It records scheme and host only.
+pub fn log_path() -> PathBuf {
+    state_dir().join("atc.log")
+}
+
 /// Creates `dir` (and parents) readable only by the user, for state like
 /// the log, which names the sites a user opens.
 pub fn create_private_dir(dir: &Path) -> io::Result<()> {

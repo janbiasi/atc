@@ -34,6 +34,8 @@ url = ["ghost.example"]
 profile = "Does Not Exist"
 C
 run() { env -i HOME="$T" PATH="$T/bin:/usr/bin" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" "$ATC" "$@" 2>/dev/null; }
+# Like run, but prints stderr instead of stdout.
+run_err() { { env -i HOME="$T" PATH="$T/bin:/usr/bin" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" "$ATC" "$@" >/dev/null; } 2>&1; }
 wait_launch() { for _ in $(seq 50); do [ "$(wc -l < "$T/launched" 2>/dev/null || echo 0)" -ge "$1" ] && return; sleep 0.05; done; }
 fails=0
 pass() { echo "PASS $1"; }
@@ -49,6 +51,14 @@ run open https://a.atlassian.net/ https://b.example/;         expect 5 "--profil
 run https://bare.atlassian.net/;                              expect 7 "--profile-directory=Profile 1 https://bare.atlassian.net/" "bare URL without subcommand (\$BROWSER=atc)"
 run open --source foo --source slack https://repeat.example/; expect 8 "--profile-directory=Profile 1 https://repeat.example/" "repeated --source"
 run open https://Example.COM;                                 expect 9 "--profile-directory=Default https://Example.COM" "browser gets the URL as received"
+out=$(run test --source slack https://example.com/)
+if printf '%s\n' "$out" | grep -q '^rules:    skip  jira  no url pattern matches$' \
+  && printf '%s\n' "$out" | grep -q '^          match chat  source "slack"$'; then
+  pass "test explains each rule up to the match"
+else fail "test explains each rule up to the match: $out"; fi
+if err=$(run_err tui </dev/null); then fail "tui without a terminal should fail"
+elif printf '%s' "$err" | grep -q "needs a terminal"; then pass "tui without a terminal fails clearly"
+else fail "tui without a terminal fails clearly: $err"; fi
 echo "[default" > "$T/cfg/atc/config.toml"
 run open https://broken.example/;                             expect 10 "https://broken.example/" "broken config -> detected browser, no profile"
 if run check >/dev/null; then fail "check should fail on broken config"; else pass "check fails on broken config"; fi
