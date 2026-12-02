@@ -96,9 +96,6 @@ atc test --source slack https://example.com
 atc tui                      # try rules as you type, follow the log
 ```
 
-`atc test` lists the rules it checked before the one that matched, each with why it was skipped, so you can see why a
-link didn't land where you expected.
-
 See [examples/config.toml](examples/config.toml). URL patterns:
 
 | pattern               | matches                                  |
