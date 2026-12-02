@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "atc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "atc-core",
  "libc",
@@ -23,7 +23,7 @@ dependencies = [
 
 [[package]]
 name = "atc-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "regex",
