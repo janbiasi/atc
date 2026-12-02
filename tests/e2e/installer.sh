@@ -42,6 +42,8 @@ make_release 0.2.0 $LINUX
 make_release 0.3.0 $LINUX
 echo "0000000000000000000000000000000000000000000000000000000000000000  atc-$LINUX.tar.gz" >"$T/rel/v0.3.0/SHA256SUMS"
 make_release 0.2.0 $MAC
+# Newer than any real build, for the real `atc update` below.
+make_release 999.0.0 $LINUX
 
 # A stub gh, first on PATH so the real one never runs. It lists the flags
 # install.sh looks for, logs each verify call to $T/gh-calls and exits with
@@ -125,7 +127,8 @@ RBIN="$RH/.local/bin/atc"
 mkdir -p "$(dirname "$RBIN")"
 cp "$ATC" "$RBIN"
 urun() { env -i HOME="$RH" PATH="$P" GH_VERIFY="${GH_VERIFY:-4}" ATC_DOWNLOAD_BASE="file://$T/rel" ATC_TARGET=$LINUX \
-	ATC_INSTALL_URL="file://$REPO/install.sh" ATC_VERSION=v0.2.0 "$RBIN" "$@" 2>&1; }
+	ATC_INSTALL_URL="file://$REPO/install.sh" ATC_VERSION=v999.0.0 "$RBIN" "$@" 2>&1; }
+real=$("$RBIN" version)
 out=$(urun update)
 check "atc update refuses without an install record" "$(echo "$out" | grep -c "wasn't installed with install.sh")" "1"
 mkdir -p "$RH/.local/state/atc"
@@ -134,16 +137,15 @@ out=$(urun update)
 check "atc update refuses for a different binary" "$(echo "$out" | grep -c "isn't the one install.sh installed")" "1"
 printf 'installer=install.sh\nversion=0.1.0\nbin=%s\n' "$RBIN" >"$RH/.local/state/atc/installed-by"
 out=$(urun update --check)
-check "atc update --check reports" "$(echo "$out" | grep -c 'update available: 0.1.0 -> 0.2.0')" "1"
+check "atc update --check reports" "$(echo "$out" | grep -c "update available: ${real#atc } -> 999.0.0")" "1"
 check "atc update without gh login says install.sh is unchecked" \
 	"$(echo "$out" | grep -c "gh isn't logged in; running install.sh without checking its build attestation")" "1"
-real=$("$RBIN" version)
 out=$(GH_VERIFY=1 urun update)
 check "atc update refuses an install.sh that fails its attestation" "$(echo "$out" | grep -c 'install.sh failed its build attestation check')" "1"
 check "atc update doesn't run that install.sh" "$("$RBIN" version)" "$real"
 : >"$T/gh-calls"
 GH_VERIFY=0 urun update >"$T/out"
-check "atc update installs the new version" "$("$RBIN" version)" "atc 0.2.0"
+check "atc update installs the new version" "$("$RBIN" version)" "atc 999.0.0"
 check "atc update verifies install.sh" "$(grep -c "verified install.sh's build attestation" "$T/out")" "1"
 check "install.sh must come from this repo's release workflow" \
 	"$(gh_calls "^attestation verify $RH/.local/state/atc/install-[0-9]*\.sh --repo janbiasi/atc --signer-workflow janbiasi/atc/.github/workflows/release.yml --deny-self-hosted-runners\$")" "1"
