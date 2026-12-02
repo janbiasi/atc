@@ -27,8 +27,14 @@ Works with Brave, Brave Origin, Chrome, Chromium, Vivaldi and Edge. atc register
 app opens a link, atc matches it against your rules and starts the real browser with `--profile-directory=<profile>`. A
 running browser takes the URL over and the new process exits.
 
-```
-Slack ──xdg-open──▶ atc ──rules──▶ brave-origin --profile-directory="Profile 1" URL
+```mermaid
+flowchart LR
+    app(["Link in Slack, Mail,<br/>a terminal…"]) -- "xdg-open (Linux)<br/>atc.app (macOS)" --> atc
+    tab(["Link clicked or typed<br/>inside a profile"]) -- "extension<br/>via atc native-host" --> atc
+    atc{{"atc<br/>matches URL and source app<br/>against your rules"}}
+    atc -- "*.atlassian.net<br/>or from Slack" --> work["Chrome · Work"]
+    atc -- "vercel.com/side-project" --> side["Vivaldi · Side Project"]
+    atc -- "no rule matches" --> personal["Brave Origin · Personal<br/>(the default)"]
 ```
 
 ## Install

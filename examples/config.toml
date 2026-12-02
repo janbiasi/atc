@@ -20,23 +20,20 @@ url = [
   "*.sharepoint.com",
   "teams.microsoft.com",
 ]
+browser = "chrome"         # a rule without one uses [default]'s browser
 profile = "Work"
 
 [[rules]]
 name = "links from chat apps"
 source = ["slack", "teams*"]  # name of the app (or a parent process) that opened the link
+browser = "chrome"
 profile = "Work"
 
 [[rules]]
 name = "side project"
 url = ["re:^https://([a-z]+\\.)?vercel\\.com/side-project"]
+browser = "vivaldi"
 profile = "Side Project"
-
-# A rule can also send links to another browser:
-# [[rules]]
-# url = ["meet.google.com"]
-# browser = "chrome"
-# profile = "Default"
 
 # Override or add browsers (all fields optional for built-in names):
 # [browsers.brave-origin]
