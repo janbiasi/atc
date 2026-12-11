@@ -57,7 +57,7 @@ jobs:
           # Drops paths no devenv shell uses any more (an older toolchain
           # restored from a previous key) once the store outgrows this.
           gc-max-store-size-linux: 4G
-      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: devenv
       - name: Install devenv
@@ -91,7 +91,7 @@ jobs:
           restore-prefixes-first-match: nix-${{ runner.os }}-${{ runner.arch }}-
           save: ${{ github.ref == 'refs/heads/main' }}
           gc-max-store-size-linux: 4G
-      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: devenv
       - name: Install devenv
@@ -138,7 +138,7 @@ jobs:
           save: ${{ github.ref == 'refs/heads/main' }}
           gc-max-store-size-linux: 4G
       - if: runner.os == 'Linux'
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: devenv
       - name: Install devenv
